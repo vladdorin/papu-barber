@@ -1,0 +1,48 @@
+{
+  "expo": {
+    "name": "Papu the Barber",
+    "slug": "papu-barber",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "ro.papubarber.app",
+      "icon": "./assets/icon.png"
+    },
+    "android": {
+      "package": "ro.papubarber.app",
+      "permissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.MODIFY_AUDIO_SETTINGS",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ],
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#1c1e20"
+      }
+    },
+    "extra": {
+      "supabaseUrl": "https://shvtlfptynnkgofxoayf.supabase.co",
+      "supabaseAnonKey": "sb_publishable_Otb2yspCRIgK-5_BO9HZaQ_QwYAxZvF",
+      "eas": {
+        "projectId": "7852edc5-ccb3-4c10-ad44-dc1f3312547e"
+      }
+    },
+    "plugins": [
+      "expo-font",
+      "expo-audio",
+      "expo-asset"
+    ],
+    "owner": "vladvdorin",
+    "icon": "./assets/icon.png",
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "name": "Papu the Barber",
+      "shortName": "Papu",
+      "backgroundColor": "#1c1e20",
+      "themeColor": "#1c1e20"
+    }
+  }
+}

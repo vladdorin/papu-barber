@@ -1,0 +1,24 @@
+# Ține proiectul Supabase activ (planul gratuit îl pune în pauză după o săptămână fără activitate).
+# Necesită două secrete în GitHub: Settings → Secrets and variables → Actions:
+#   SUPABASE_URL      (ex. https://xyz.supabase.co)
+#   SUPABASE_ANON_KEY (cheia anon din Project Settings → API)
+name: keepalive
+
+on:
+  schedule:
+    - cron: '0 6 */3 * *'   # la fiecare 3 zile, la 06:00 UTC
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Supabase
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          curl --fail --silent --show-error \
+            -H "apikey: $SUPABASE_ANON_KEY" \
+            -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
+            "$SUPABASE_URL/rest/v1/services?select=id&limit=1"

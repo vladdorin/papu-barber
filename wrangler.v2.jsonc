@@ -1,0 +1,9 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "papu-app-v2",
+  "compatibility_date": "2026-12-17",
+  "assets": {
+    "directory": "dist-v2",
+    "not_found_handling": "single-page-application"
+  }
+}

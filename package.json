@@ -1,0 +1,45 @@
+{
+  "name": "papu-barber",
+  "version": "0.1.0",
+  "private": true,
+  "main": "node_modules/expo/AppEntry.js",
+  "scripts": {
+    "start": "expo start",
+    "ios": "expo start --ios",
+    "android": "expo start --android",
+    "deploy": "npx expo export -p web && wrangler deploy",
+    "preview": "npx expo export -p web && wrangler dev",
+    "start:v2": "EXPO_PUBLIC_UI=v2 EXPO_PUBLIC_DEMO=1 expo start",
+    "export:v2": "EXPO_PUBLIC_UI=v2 EXPO_PUBLIC_DEMO=1 npx expo export -p web --output-dir dist-v2",
+    "deploy:v2": "npm run export:v2 && wrangler deploy -c wrangler.v2.jsonc",
+    "start:v3": "EXPO_PUBLIC_UI=v3 EXPO_PUBLIC_DEMO=1 expo start",
+    "export:v3": "EXPO_PUBLIC_UI=v3 EXPO_PUBLIC_DEMO=1 npx expo export -p web --output-dir dist-v3",
+    "deploy:v3": "npm run export:v3 && wrangler deploy -c wrangler.v3.jsonc"
+  },
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.19",
+    "@react-native-async-storage/async-storage": "2.2.0",
+    "@supabase/supabase-js": "^2.45.0",
+    "@types/react": "~19.3.0",
+    "expo": "~58.1.5",
+    "expo-asset": "~58.0.21",
+    "expo-audio": "~58.0.12",
+    "expo-constants": "~58.0.16",
+    "expo-font": "~58.0.12",
+    "expo-haptics": "~58.0.8",
+    "expo-linear-gradient": "~58.0.4",
+    "expo-network": "~58.0.6",
+    "expo-notifications": "~58.1.12",
+    "expo-status-bar": "~58.0.6",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-svg": "15.16.0",
+    "react-native-web": "^0.21.4",
+    "typescript": "~6.0.3"
+  },
+  "devDependencies": {
+    "wrangler": "^4.176.2"
+  }
+}

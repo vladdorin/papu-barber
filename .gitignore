@@ -1,0 +1,22 @@
+node_modules/
+.expo/
+dist/
+.env
+.env.*
+!.env.example
+*.hbc
+
+# wrangler files
+.wrangler
+.dev.vars*
+!.dev.vars.example
+dist-v2/
+dist-v3/
+
+# macOS
+.DS_Store
+
+# proiecte/copii locale care nu fac parte din aplicație
+papu-hair-poc/
+_backup/
+_archive/papu-3d-playground/

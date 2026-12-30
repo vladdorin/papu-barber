@@ -1,0 +1,276 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Papu the Barber · Alba Iulia</title>
+  <meta name="description" content="Tuns, barbă și fade-uri în Alba Iulia, pe Strada Tulnicului 16. Îți alegi ora direct de pe site, fără cont.">
+  <meta name="theme-color" content="#f3efe9">
+  <link rel="icon" href="img/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Papu">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@200..800&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link rel="preload" as="image" href="img/fade.jpg">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Intro scurt: literele PAPU urcă, apoi cortina se ridică -->
+  <div class="intro" id="intro" aria-hidden="true">
+    <div class="intro-word"><span>P</span><span>A</span><span>P</span><span>U</span></div>
+    <div class="intro-sub">the barber</div>
+    <div class="intro-bar"><i id="introBar"></i></div>
+  </div>
+  <script>
+    // Plasa de siguranță: loader-ul dispare oricum după 3 secunde, chiar dacă scriptul principal nu pornește.
+    // A doua oară în aceeași sesiune nu mai apare deloc.
+    (function () {
+      try { if (sessionStorage.getItem('papu-v2-intro')) document.documentElement.classList.add('seen'); } catch (e) {}
+      setTimeout(function () { document.body.classList.add('ready'); }, 3000);
+    })();
+  </script>
+
+  <!-- Fundal: pete calde care se mișcă lent + granulație fină -->
+  <div class="ambient" aria-hidden="true"><i class="blob b1"></i><i class="blob b2"></i><i class="blob b3"></i></div>
+  <div class="grain" aria-hidden="true"></div>
+
+  <header class="nav" id="nav">
+    <a class="nav-logo" href="#top" aria-label="Papu the Barber, sus">PAPU<small>the barber</small></a>
+    <nav class="nav-links" id="navLinks" aria-label="Secțiuni">
+      <span class="nav-pill" id="navPill" aria-hidden="true"></span>
+      <a href="#salon">Salonul</a>
+      <a href="#servicii">Servicii</a>
+      <a href="#programare">Programare</a>
+      <a href="#galerie">Galerie</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="btn btn-ink btn-sm nav-cta" href="#programare">Programează-te</a>
+    <button class="nav-burger" id="burger" aria-label="Deschide meniul" aria-expanded="false"><span></span><span></span></button>
+  </header>
+
+  <div class="sheet" id="sheet" aria-hidden="true">
+    <nav>
+      <a href="#salon">Salonul</a>
+      <a href="#servicii">Servicii</a>
+      <a href="#programare">Programare</a>
+      <a href="#galerie">Galerie</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <a class="btn btn-ink" href="#programare">Programează-te</a>
+  </div>
+
+  <main>
+    <!-- HERO -->
+    <section class="hero" id="top">
+      <div class="hero-head" id="heroHead">
+        <p class="eyebrow hero-in" style="--d:0">Alba Iulia · Strada Tulnicului 16</p>
+        <h1 class="hero-title" data-split="hero">Tunsoarea ta, <em>fără grabă.</em></h1>
+        <p class="hero-sub hero-in" style="--d:5">Fade-uri curate, barbă conturată cu brici și o oră în care nu se grăbește nimeni. Îți alegi ora direct de aici, fără cont.</p>
+        <div class="hero-cta hero-in" style="--d:6">
+          <a class="btn btn-ink magnetic" href="#programare"><span>Programează-te</span></a>
+          <a class="btn btn-glass" href="#servicii">Vezi serviciile</a>
+        </div>
+        <a class="live-chip hero-in" style="--d:7" href="#programare" id="nextFreeChip">
+          <i class="pulse"></i><span id="nextFree">Caut prima oră liberă…</span>
+        </a>
+      </div>
+
+      <div class="hero-fan" id="heroFan" aria-hidden="true">
+        <figure class="fan fan-l"><img src="img/shave.jpg" alt=""></figure>
+        <figure class="fan fan-c"><img src="img/fade.jpg" alt=""></figure>
+        <figure class="fan fan-r"><img src="img/pole.jpg" alt=""></figure>
+      </div>
+    </section>
+
+    <!-- Bandă cu text care curge, accelerează când dai scroll -->
+    <div class="marquee" aria-hidden="true">
+      <div class="marquee-track" id="marquee">
+        <span>Fade</span><i>✦</i><span>Tuns clasic</span><i>✦</i><span>Barbă cu brici</span><i>✦</i><span>Contur</span><i>✦</i><span>Styling</span><i>✦</i>
+      </div>
+    </div>
+
+    <!-- SALONUL -->
+    <section class="section about" id="salon">
+      <div class="wrap about-grid">
+        <div class="about-copy">
+          <p class="eyebrow" data-reveal>Salonul</p>
+          <h2 class="h2" data-split>Un scaun, un frizer și <em>toată atenția.</em></h2>
+          <p class="lead" data-reveal style="--d:2">La Papu nu e bandă rulantă. Vii la ora ta, stai cât e nevoie și pleci cu o tunsoare care arată bine și după două săptămâni.</p>
+          <ul class="facts">
+            <li class="glass fact" data-reveal style="--d:3"><b>Plata la salon</b><span>Nimic de plătit online.</span></li>
+            <li class="glass fact" data-reveal style="--d:4"><b>Fără cont</b><span>Rezervi doar cu nume și telefon.</span></li>
+            <li class="glass fact" data-reveal style="--d:5"><b id="factHours">Lun – Sâm</b><span>Programul de săptămâna asta.</span></li>
+          </ul>
+        </div>
+        <div class="about-media" data-reveal="zoom">
+          <div class="about-photo tilt"><img src="img/fade2.jpg" alt="Papu tunde un client în salon" loading="lazy"></div>
+          <div class="glass float-chip chip-a"><i class="pulse"></i><span id="openNow">Program</span></div>
+          <div class="glass float-chip chip-b"><span class="serif">Alba Iulia</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SERVICII (din baza de date) -->
+    <section class="section" id="servicii">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow" data-reveal>Servicii</p>
+          <h2 class="h2" data-split>Ce facem <em>cel mai bine.</em></h2>
+          <p class="muted" data-reveal style="--d:2">Prețuri finale, plata la salon.</p>
+        </div>
+        <div class="services" id="services">
+          <div class="svc skeleton"></div><div class="svc skeleton"></div><div class="svc skeleton"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROGRAMARE -->
+    <section class="section" id="programare">
+      <div class="wrap">
+        <div class="sec-head center">
+          <p class="eyebrow" data-reveal>Programare</p>
+          <h2 class="h2" data-split>Rezervă-ți <em>ora.</em></h2>
+          <p class="muted" data-reveal style="--d:2">Orele de mai jos sunt cele libere acum, direct din agenda lui Papu.</p>
+        </div>
+
+        <div class="booker glass-strong" id="booker" data-reveal="rise">
+          <div class="booker-main" id="bookerMain">
+            <div class="step">
+              <div class="step-label"><span class="step-n">1</span>Serviciul</div>
+              <div class="seg" id="svcSeg" role="radiogroup" aria-label="Serviciul"></div>
+            </div>
+            <div class="step">
+              <div class="step-label"><span class="step-n">2</span>Ziua <span class="step-hint" id="monthLabel"></span></div>
+              <div class="days-wrap">
+                <button class="days-arrow prev" id="daysPrev" aria-label="Zilele anterioare">‹</button>
+                <div class="days" id="days" role="radiogroup" aria-label="Ziua"></div>
+                <button class="days-arrow next" id="daysNext" aria-label="Zilele următoare">›</button>
+              </div>
+            </div>
+            <div class="step">
+              <div class="step-label"><span class="step-n">3</span>Ora <span class="step-hint" id="slotsHint"></span></div>
+              <div class="slots" id="slots" role="radiogroup" aria-label="Ora"></div>
+            </div>
+          </div>
+
+          <aside class="booker-side" id="bookerSide">
+            <div class="ticket" id="ticket">
+              <div class="t-date" id="tDate">Alege ziua</div>
+              <div class="t-top">
+                <div class="t-time" id="tTime" aria-live="polite"><span>--</span>:<span>--</span></div>
+                <div class="wx" id="wx" hidden>
+                  <div class="wx-icon" id="wxIcon"></div>
+                  <div class="wx-num"><b id="wxTemp">–</b><small id="wxFeels"></small></div>
+                </div>
+              </div>
+              <dl class="t-rows">
+                <div><dt>Serviciu</dt><dd id="tSvc">–</dd></div>
+                <div><dt>Durată</dt><dd id="tDur">–</dd></div>
+                <div><dt>Preț</dt><dd id="tPrice">–</dd></div>
+                <div><dt>Unde</dt><dd>Strada Tulnicului 16, Alba Iulia</dd></div>
+                <div><dt>Vremea</dt><dd id="tWx">Alege ora</dd></div>
+              </dl>
+              <div data-navswipe></div>
+            </div>
+            <form class="form" id="form" novalidate>
+              <label class="field"><span>Numele tău</span><input id="fName" autocomplete="name" placeholder="Andrei Popescu" required></label>
+              <label class="field"><span>Telefon</span><input id="fPhone" type="tel" autocomplete="tel" inputmode="tel" placeholder="0745 210 590" required></label>
+              <p class="form-err" id="formErr" role="alert"></p>
+              <button class="btn btn-ink btn-block" id="confirmBtn" type="submit" disabled><span>Confirmă programarea</span></button>
+              <p class="fine">Plata la salon. Dacă nu mai poți ajunge, sună-l pe Papu.</p>
+            </form>
+          </aside>
+
+          <div class="done" id="done" hidden>
+            <svg class="check" viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24"/><path d="M15 27l7 7 15-16"/></svg>
+            <h3 class="h3">Te așteptăm <em>pe scaun.</em></h3>
+            <p id="doneText"></p>
+            <p class="demo-note" id="demoNote" hidden>Versiune de test: programarea nu a fost trimisă în agenda lui Papu.</p>
+            <div class="done-nav" data-navswipe></div>
+            <div class="done-cta">
+              <button class="btn btn-glass" id="icsBtn" type="button">Adaugă în calendar</button>
+              <button class="btn btn-ink" id="againBtn" type="button">Programare nouă</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- GALERIE -->
+    <section class="section" id="galerie">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow" data-reveal>Galerie</p>
+          <h2 class="h2" data-split>Lucrări <em>recente.</em></h2>
+          <p class="muted" data-reveal style="--d:2">Atinge o fotografie ca s-o vezi mare.</p>
+        </div>
+        <div class="gallery" id="gallery"></div>
+        <div class="center gallery-more" data-reveal>
+          <a class="btn btn-glass" id="igLink" href="https://www.instagram.com/papu.the.barber/" target="_blank" rel="noopener">Mai multe pe Instagram</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACT -->
+    <section class="section" id="contact">
+      <div class="wrap">
+        <div class="sec-head">
+          <p class="eyebrow" data-reveal>Program și locație</p>
+          <h2 class="h2" data-split>Te așteptăm <em>pe Tulnicului.</em></h2>
+        </div>
+        <div class="contact-grid">
+          <div class="glass hours-card" data-reveal style="--d:1">
+            <div class="hours-top"><i class="pulse" id="hoursDot"></i><span id="hoursStatus">Program</span></div>
+            <ul class="hours" id="hours"></ul>
+          </div>
+          <div class="glass map-card" data-reveal style="--d:2">
+            <div class="map-info">
+              <b>Strada Tulnicului nr. 16</b>
+              <span>Cetate, Alba Iulia</span>
+            </div>
+            <div data-navswipe data-big></div>
+          </div>
+          <div class="glass call-card" data-reveal style="--d:3">
+            <span class="muted">Ai o întrebare?</span>
+            <a class="call-num" href="tel:+40745210590">0745 210 590</a>
+            <div class="call-cta">
+              <a class="btn btn-ink btn-sm" href="tel:+40745210590">Sună</a>
+              <a class="btn btn-glass btn-sm" href="https://www.instagram.com/papu.the.barber/" target="_blank" rel="noopener">Instagram</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- FINAL -->
+    <section class="final">
+      <h2 class="final-title" data-split>Ne vedem <em>pe scaun.</em></h2>
+      <a class="btn btn-ink magnetic" href="#programare" data-reveal style="--d:3"><span>Alege ora</span></a>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>© <span id="year">2026</span> Papu the Barber · Alba Iulia</span>
+    <span class="foot-badge">Varianta v2 · în test</span>
+  </footer>
+
+  <!-- Bara de jos pe telefon, după hero -->
+  <a class="dock" id="dock" href="#programare">
+    <span id="dockText">Programează-te</span><b>→</b>
+  </a>
+
+  <!-- Lightbox galerie -->
+  <div class="lightbox" id="lightbox" aria-hidden="true">
+    <button class="lb-close" id="lbClose" aria-label="Închide">×</button>
+    <button class="lb-nav prev" id="lbPrev" aria-label="Fotografia anterioară">‹</button>
+    <button class="lb-nav next" id="lbNext" aria-label="Fotografia următoare">›</button>
+  </div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

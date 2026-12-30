@@ -1,0 +1,93 @@
+// Logica pură de disponibilitate. Fără dependențe, ușor de testat.
+
+const STEP_MIN = 15;
+
+// date: 'YYYY-MM-DD'; 'HH:MM' pentru ore; ora locală a dispozitivului (Europe/Bucharest pentru Papu)
+function atTime(dateStr, hhmm) {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const [h, min] = hhmm.split(':').map(Number);
+  return new Date(y, m - 1, d, h, min, 0, 0);
+}
+
+export function dayString(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+// Returnează sloturile de start (Date) pentru o zi și un serviciu.
+// dayHours: excepții pe date planificate de admin (au prioritate față de programul săptămânal)
+// Mod „smart”: un start e acceptat doar dacă golul rămas în față și în spate e 0 sau cel puțin
+// minServiceMin (cel mai scurt serviciu). Astfel nu rămân fragmente de timp mort prea mici să încapă ceva.
+function fitsSmart(start, end, open, close, bookedRanges, minMs) {
+  let prevEnd = open.getTime();
+  let nextStart = close.getTime();
+  for (const r of bookedRanges) {
+    const rs = new Date(r.starts_at).getTime();
+    const re = new Date(r.ends_at).getTime();
+    if (re <= start.getTime()) prevEnd = Math.max(prevEnd, re);
+    if (rs >= end.getTime()) nextStart = Math.min(nextStart, rs);
+  }
+  const before = start.getTime() - prevEnd;
+  const after = nextStart - end.getTime();
+  return (before === 0 || before >= minMs) && (after === 0 || after >= minMs);
+}
+
+export function buildSlots({ dateStr, durationMin, weeklyHours, dayHours = [], blockedDays, bookedRanges, now = new Date(), smart = false, minServiceMin = 15 }) {
+  if (blockedDays.has(dateStr)) return [];
+
+  const override = dayHours.find((d) => d.day === dateStr);
+  const weekday = atTime(dateStr, '00:00').getDay();
+  const hours = override ?? weeklyHours.find((h) => h.weekday === weekday);
+  if (!hours || hours.closed || !hours.open_time || !hours.close_time) return [];
+
+  const open = atTime(dateStr, hours.open_time.slice(0, 5));
+  const close = atTime(dateStr, hours.close_time.slice(0, 5));
+  const durationMs = durationMin * 60 * 1000;
+  const slots = [];
+
+  for (let t = open.getTime(); t + durationMs <= close.getTime(); t += STEP_MIN * 60 * 1000) {
+    const start = new Date(t);
+    const end = new Date(t + durationMs);
+
+    if (start <= now) continue; // nu poți rezerva în trecut
+
+    const overlaps = bookedRanges.some((r) => {
+      const rs = new Date(r.starts_at).getTime();
+      const re = new Date(r.ends_at).getTime();
+      return start.getTime() < re && end.getTime() > rs;
+    });
+    if (overlaps) continue;
+    if (smart && !fitsSmart(start, end, open, close, bookedRanges, minServiceMin * 60 * 1000)) continue;
+
+    slots.push(start);
+  }
+  return slots;
+}
+
+// Ora începe exact la sfârșitul unei programări existente (interval lipit, recomandat în modul smart)
+export function isAdjacentStart(start, bookedRanges) {
+  const t = start.getTime();
+  return bookedRanges.some((r) => new Date(r.ends_at).getTime() === t);
+}
+
+export function formatTime(date) {
+  return date.toLocaleTimeString('ro-RO', { hour: '2-digit', minute: '2-digit' });
+}
+
+export function addDays(date, n) {
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate() + n);
+}
+
+// Luni a săptămânii care conține data dată
+export function mondayOf(date) {
+  return addDays(date, -((date.getDay() + 6) % 7));
+}
+
+export function nextDays(count = 14, from = new Date()) {
+  return Array.from({ length: count }, (_, i) => {
+    const d = new Date(from.getFullYear(), from.getMonth(), from.getDate() + i);
+    return d;
+  });
+}
