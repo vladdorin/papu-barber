@@ -227,7 +227,7 @@ function Bookings() {
   }
 
   async function cancel(id) {
-    Alert.alert('Anulezi programarea?', '', [
+    Alert.alert('Anulezi programarea?', 'Clientul primește notificare doar dacă are cont și aplicația pe telefon. Altfel, sună-l.', [
       { text: 'Nu' },
       {
         text: 'Da',

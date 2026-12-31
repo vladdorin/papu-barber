@@ -7,7 +7,7 @@ import ClientScreen from './src/screens/ClientScreen';
 import AdminScreen from './src/screens/AdminScreen';
 import { AccountScreen, AuthScreen } from './src/screens/AccountScreen';
 import { useFonts } from 'expo-font';
-import { OPENED_FROM_RECOVERY, getSession, isAdmin, supabase } from './src/api';
+import { OPENED_FROM_RECOVERY, fetchMyBookings, getSession, isAdmin, supabase } from './src/api';
 import { SetNewPassword } from './src/screens/EditAccount';
 import { C, PREMIUM } from './src/ui';
 import Onboarding from './src/Onboarding';
@@ -18,6 +18,7 @@ import { flushAllScores, startScoreSync } from './src/arcade/sync';
 import Loader from './src/Loader';
 import { Ambient, TabBar, TopBar, useChrome } from './src/Shell';
 import { DEMO, demoAuth } from './src/demo';
+import { watchReminders } from './src/reminders';
 
 const FONTS = {
   'BarlowCondensed-ExtraBold': require('./assets/fonts/BarlowCondensed-ExtraBold.ttf'),
@@ -83,6 +84,15 @@ function AppInner() {
   useEffect(() => {
     if (session) flushAllScores(); // după conectare, trimite ce s-a jucat între timp
   }, [session]);
+  const uid = session?.user?.id;
+  useEffect(() => {
+    if (!uid || DEMO) return undefined;
+    return watchReminders(async () => {
+      // fără internet nu știm ce programări mai sunt, deci lăsăm mementourile neatinse
+      const { data } = await supabase.auth.getUser();
+      return data?.user ? fetchMyBookings() : null;
+    });
+  }, [uid]);
   function finishTour() {
     setShowTour(false);
     AsyncStorage.setItem('papu-tour-v1', '1').catch(() => {});

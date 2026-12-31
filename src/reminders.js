@@ -1,7 +1,7 @@
 // Memento-uri locale pentru programări: cu o zi înainte și cu o oră înainte.
 // Sunt programate pe telefon (gratuit, fără server), deci merg și cu aplicația închisă.
 // Limită: se programează doar pe telefonul pe care s-a făcut programarea sau pe care s-a deschis Contul meu.
-import { Platform } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Notifications from 'expo-notifications';
 
@@ -95,7 +95,13 @@ export async function cancelBookingReminders(bookingId) {
 
 // Aduce la zi memento-urile după lista programărilor din cont: adaugă ce lipsește
 // și șterge ce nu mai e confirmat (anulat din admin sau de pe alt telefon).
-export async function syncReminders(bookings) {
+// Sincronizările merg pe rând: două deodată ar programa același memento de două ori.
+let syncing = Promise.resolve();
+export function syncReminders(bookings) {
+  syncing = syncing.catch(() => {}).then(() => doSync(bookings));
+  return syncing;
+}
+async function doSync(bookings) {
   if (Platform.OS === 'web') return;
   const upcoming = bookings.filter((b) => b.status === 'confirmed' && new Date(b.starts_at) > new Date());
   const keep = new Set(upcoming.map((b) => b.id));
@@ -131,4 +137,27 @@ export async function ensureWeeklyPlanReminder() {
     },
   });
   await AsyncStorage.setItem(PLAN_KEY, id);
+}
+
+// Ține mementourile la zi fără să deschizi „Contul meu”: la pornire, la revenirea în aplicație
+// și când sosește sau e apăsată o notificare (ex. Papu a anulat programarea).
+// load: întoarce programările contului, sau null dacă nu le poate citi (atunci nu ștergem nimic).
+export function watchReminders(load) {
+  if (Platform.OS === 'web') return () => {};
+  const run = async () => {
+    try {
+      if (!(await getReminderPermission())) return;
+      const list = await load();
+      if (list) await syncReminders(list);
+    } catch (e) {
+      console.warn('Reminders watch:', e.message);
+    }
+  };
+  run();
+  const subs = [
+    AppState.addEventListener('change', (state) => state === 'active' && run()),
+    Notifications.addNotificationReceivedListener((n) => n.request.content.data?.type === 'cancelled' && run()),
+    Notifications.addNotificationResponseReceivedListener((r) => r.notification.request.content.data?.type === 'cancelled' && run()),
+  ];
+  return () => subs.forEach((x) => x.remove());
 }
