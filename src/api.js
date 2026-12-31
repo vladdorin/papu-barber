@@ -6,6 +6,7 @@ import { DEMO } from './demo';
 import * as Demo from './demo';
 import { buildDirectory } from './clients';
 import { DEFAULT_WEEKS } from './slots';
+import { byPopularity } from './services';
 import { hideNickname, withoutHidden } from './arcade/hidden';
 
 // Site-ul public: aici duc linkurile din emailuri (resetare parolă, confirmare email)
@@ -31,7 +32,7 @@ function check(result) {
 // ---- Public (client) ----
 
 export async function fetchServices() {
-  return check(await supabase.from('services').select('*').eq('active', true).order('price_ron'));
+  return byPopularity(check(await supabase.from('services').select('*').eq('active', true)));
 }
 
 export async function fetchInstagramPosts() {
@@ -402,7 +403,7 @@ export async function cancelBooking(id) {
 }
 
 export async function fetchAllServices() {
-  return check(await supabase.from('services').select('*').order('created_at'));
+  return byPopularity(check(await supabase.from('services').select('*')));
 }
 
 export async function saveService(service) {
