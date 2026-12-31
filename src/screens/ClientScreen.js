@@ -116,7 +116,7 @@ function useReveal(scrollY, viewH) {
   }, [viewH]);
   const comp = useRef(null);
   if (!comp.current) {
-    comp.current = function Reveal({ id, delay = 0, children, style, onY }) {
+    comp.current = function Reveal({ id, delay = 0, children, style }) {
       let it = items.current.find((x) => x.key === id);
       if (!it) {
         it = { key: id, v: new Animated.Value(0), y: null, delay };
@@ -126,7 +126,6 @@ function useReveal(scrollY, viewH) {
         <Animated.View
           onLayout={(e) => {
             it.y = e.nativeEvent.layout.y;
-            onY?.(it.y);
             if (!fired.current.has(id) && it.y < vh.current * 0.9) {
               fired.current.add(id);
               Animated.timing(it.v, { toValue: 1, duration: 900, delay: it.delay + 150, easing: EASE, useNativeDriver: true }).start();
@@ -208,8 +207,10 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
   const [nextFree, setNextFree] = useState(undefined); // undefined = se caută, null = nimic
   const [lightbox, setLightbox] = useState(null); // indexul din galerie
 
-  // pozițiile secțiunilor, pentru derulări
-  const pos = useRef({ services: 0, booker: 0, steps: {} });
+  // reperele pentru derulări. Le măsurăm în momentul derulării: pe web, onLayout nu anunță când
+  // un bloc e doar împins mai jos (de lista de ore, de promoții), deci o poziție ținută minte e veche.
+  const marks = useRef({});
+  const mark = (k) => (el) => { marks.current[k] = el; };
 
   useEffect(() => {
     if (!loggedIn) return;
@@ -218,25 +219,29 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
       .catch((e) => console.warn('Waitlist:', e.message));
   }, [loggedIn]);
 
-  function scrollTo(y) {
-    scrollRef.current?.scrollTo({ y: Math.max(0, y - topPad - 8), animated: true });
+  // poziția la care reperul ajunge chiar sub bara de sus
+  function targetOf(k, cb) {
+    marks.current.top?.measureInWindow((x0, y0) => marks.current[k]?.measureInWindow((x, y) => cb(Math.max(0, y - y0 - topPad - 8))));
   }
-  const scrollToBooking = () => scrollTo(pos.current.booker);
-  const scrollToStep = (k) => scrollTo(pos.current.booker + (pos.current.steps[k] || 0));
+  const scrollToMark = (k) => targetOf(k, (y) => scrollRef.current?.scrollTo({ y, animated: true }));
+  const scrollToBooking = () => scrollToMark('booker');
 
   // tutorialul derulează până la servicii
   useEffect(
     () =>
       registerScroller('client', (to, ms = 1100) => {
-        const target = to === 'services' ? Math.max(0, pos.current.services - topPad - 8) : to;
-        const from = offsetRef.current;
-        const t0 = Date.now();
-        const id = setInterval(() => {
-          const k = Math.min(1, (Date.now() - t0) / ms);
-          const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-          scrollRef.current?.scrollTo({ y: from + (target - from) * e, animated: false });
-          if (k >= 1) clearInterval(id);
-        }, 16);
+        const run = (target) => {
+          const from = offsetRef.current;
+          const t0 = Date.now();
+          const id = setInterval(() => {
+            const k = Math.min(1, (Date.now() - t0) / ms);
+            const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+            scrollRef.current?.scrollTo({ y: from + (target - from) * e, animated: false });
+            if (k >= 1) clearInterval(id);
+          }, 16);
+        };
+        if (to === 'services') targetOf('services', run);
+        else run(to);
       }),
     [topPad]
   );
@@ -298,7 +303,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
     setService(initialService);
     setSlot(null);
     setDay(null);
-    const t = setTimeout(() => scrollToStep('day'), 700);
+    const t = setTimeout(() => scrollToMark('day'), 700);
     return () => clearTimeout(t);
   }, [initialService]);
 
@@ -356,7 +361,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
     setService(s);
     setSlot(null);
     if (day && isClosed(dayString(day))) setDay(null);
-    setTimeout(() => scrollToStep('day'), 250);
+    setTimeout(() => scrollToMark('day'), 250);
   }
 
   // ocupările zilei alese
@@ -495,21 +500,23 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
         keyboardShouldPersistTaps="handled"
       >
         {/* ---------------- HERO */}
+        <View ref={mark('top')} collapsable={false} pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, width: 1, height: 1 }} />
         <Hero
             images={[...posts.slice(0, 4).map((x) => x.imageUrl), ...HERO_PHOTOS]}
             height={topPad + Math.min(500, Math.max(430, H * 0.6))}
             W={W}
             scrollY={scrollY}
             nextFree={nextFree}
-            onCta={() => scrollTo(pos.current.services)}
+            onCta={() => scrollToMark('services')}
           />
 
-        {birthdayName !== null && <Birthday name={birthdayName} promo={bdayPromo} services={services} onBook={() => scrollTo(pos.current.services)} />}
+        {birthdayName !== null && <Birthday name={birthdayName} promo={bdayPromo} services={services} onBook={() => scrollToMark('services')} />}
 
         <Marquee items={['PROGRAMEAZĂ-TE ONLINE', 'PAPU THE BARBER', 'BARBERSHOP ALBA IULIA']} speed={35} style={[st.marquee, { marginTop: 14 }]} textStyle={st.marqueeText} />
 
         {/* ---------------- SERVICII */}
-        <Reveal id="svc-rail" style={{ marginTop: 26 }} onY={(y) => { pos.current.services = y; }}>
+        <View ref={mark('services')} collapsable={false} style={{ marginTop: 26 }} />
+        <Reveal id="svc-rail">
             {otherPromos.length > 0 && <Offers promos={otherPromos} services={services} />}
             <ServiceRail promos={promos} services={services} selectedId={service?.id} onPick={pickService} W={W} />
           </Reveal>
@@ -518,7 +525,8 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
         <Reveal id="book-head" style={[st.pad, st.section]}>
           <Head3 title="Programare" sub="Orele de mai jos sunt cele libere acum, direct din agenda lui Papu." />
         </Reveal>
-        <Reveal id="booker" style={[st.pad, { marginTop: 22 }]} onY={(y) => { pos.current.booker = y + 8; }}>
+        <View ref={mark('booker')} collapsable={false} style={{ marginTop: 22 }} />
+        <Reveal id="booker" style={st.pad}>
           <Card strong style={{ padding: 8 }}>
             {done ? (
               <View style={st.done}>
@@ -543,7 +551,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
               </View>
             ) : (
               <>
-                <View style={st.stepBox} onLayout={(e) => { pos.current.steps.service = e.nativeEvent.layout.y; }}>
+                <View style={st.stepBox}>
                   <StepLabel n={1} label="Serviciul" />
                   <View style={{ gap: 8 }}>
                       {services.map((s) => {
@@ -563,7 +571,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                     </View>
                 </View>
 
-                <View style={[st.stepBox, !service && st.stepOff]} onLayout={(e) => { pos.current.steps.day = e.nativeEvent.layout.y; }} pointerEvents={service ? 'auto' : 'none'}>
+                <View ref={mark('day')} collapsable={false} style={[st.stepBox, !service && st.stepOff]} pointerEvents={service ? 'auto' : 'none'}>
                   <StepLabel n={2} label="Ziua" hint={cap(MONTHS[(day || today0()).getMonth()])} />
                   <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8, paddingVertical: 4, paddingRight: 8 }}>
                     {strip.map((d, i) => {
@@ -571,7 +579,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                       const closed = isClosed(k);
                       const on = day && dayString(day) === k;
                       return (
-                        <Pressable key={k} disabled={closed} onPress={() => { setDay(d); setSlot(null); setTimeout(() => scrollToStep('time'), 350); }} style={[st.day, on && [st.dayOn, shadow(8)], closed && st.dayOff]}>
+                        <Pressable key={k} disabled={closed} onPress={() => { setDay(d); setSlot(null); setTimeout(() => scrollToMark('time'), 350); }} style={[st.day, on && [st.dayOn, shadow(8)], closed && st.dayOff]}>
                           <Text style={[st.dayWd, on && { color: 'rgba(243,239,233,0.6)' }]}>{i === 0 ? 'Azi' : WD_SHORT[d.getDay()]}</Text>
                           <Text style={[st.dayNum, on && { color: C.bg }, closed && { textDecorationLine: 'line-through' }]}>{d.getDate()}</Text>
                           {isSpecial(k) && <View style={st.dayDot} />}
@@ -584,11 +592,11 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                   </Pressable>
                   {lastDay && <Text style={[text.muted, { fontSize: 13, marginBottom: 6 }]}>Programările sunt deschise până {WD_FULL[lastDay.getDay()]}, {lastDay.getDate()} {MONTHS[lastDay.getMonth()]}.</Text>}
                   {showCal && (
-                    <Calendar selected={day} onSelect={(d) => { setDay(d); setSlot(null); setShowCal(false); setTimeout(() => scrollToStep('time'), 350); }} isBlocked={isClosed} isMarked={isSpecial} monthsAhead={monthsUntil(lastDay, 2)} />
+                    <Calendar selected={day} onSelect={(d) => { setDay(d); setSlot(null); setShowCal(false); setTimeout(() => scrollToMark('time'), 350); }} isBlocked={isClosed} isMarked={isSpecial} monthsAhead={monthsUntil(lastDay, 2)} />
                   )}
                 </View>
 
-                <View style={[st.stepBox, !(service && day) && st.stepOff]} onLayout={(e) => { pos.current.steps.time = e.nativeEvent.layout.y; }}>
+                <View ref={mark('time')} collapsable={false} style={[st.stepBox, !(service && day) && st.stepOff]}>
                   <StepLabel n={3} label="Ora" hint={day && slotsReady && slots.length ? `${slots.length} ${slots.length === 1 ? 'oră liberă' : 'ore libere'}` : ''} />
                   {!service || !day ? (
                     <Text style={text.muted}>{!service ? 'Alege întâi serviciul.' : 'Alege ziua.'}</Text>
@@ -614,20 +622,19 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                   ) : (
                     <View style={st.slotGrid}>
                       {slots.map((t) => (
-                        <Chip key={t.toISOString()} active={slot?.getTime() === t.getTime()} label={formatTime(t)} tag={smartOn && isAdjacentStart(t, booked) ? 'recomandat' : undefined} onPress={() => { setSlot(t); setTimeout(() => scrollToStep('ticket'), 250); }} />
+                        <Chip key={t.toISOString()} active={slot?.getTime() === t.getTime()} label={formatTime(t)} tag={smartOn && isAdjacentStart(t, booked) ? 'recomandat' : undefined} onPress={() => { setSlot(t); setTimeout(() => scrollToMark('bigTime'), 250); }} />
                       ))}
                     </View>
                   )}
                 </View>
 
-                {/* biletul: data, ora mare, vremea, drumul, datele tale */}
-                <View style={[st.ticket, shadow(6)]} onLayout={(e) => { pos.current.steps.ticket = e.nativeEvent.layout.y; }}>
-                  <Text style={st.tDate}>{day ? longDate(day) : 'Alege ziua'}</Text>
-                  <View style={st.tTop}>
+                {/* biletul: ora mare, data, detaliile, datele tale, apoi drumul (jos, ca numele și telefonul să se vadă imediat) */}
+                <View style={[st.ticket, shadow(6)]}>
+                  <View ref={mark('bigTime')} collapsable={false} style={st.tTop}>
                     <BigTime value={slot ? formatTime(slot) : '--:--'} />
                     {w && (
                       <View style={st.wx}>
-                        <WxIcon kind={kind} size={54} />
+                        <WxIcon kind={kind} size={W < 385 ? 32 : 44} />
                         <View>
                           <Text style={st.wxTemp}>{Math.round(w.t)}°</Text>
                           <Text style={st.wxFeels}>Resimțit {Math.round(w.a)}°{'\n'}{WX_WORD[kind]}</Text>
@@ -635,13 +642,11 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                       </View>
                     )}
                   </View>
-                  <Row k="Serviciu" v={service?.name || '–'} />
-                  <Row k="Durată" v={service ? `${service.duration_min} min` : '–'} />
+                  <Text style={st.tDate}>{day ? longDate(day) : 'Alege ziua'}</Text>
+                  <Row k="Serviciu" v={service ? `${service.name} · ${service.duration_min} min` : '–'} />
                   <Row k="Preț" v={!service ? '–' : deal && deal.price < deal.base ? <><Text style={st.oldPrice}>{price(service)}</Text>{`  ${lei(deal.price)} lei`}</> : `${price(service)} lei`} />
                   {deal && <Row k="Promoție" v={deal.label} />}
-                  <Row k="Unde" v="Strada Tulnicului 16, Alba Iulia" />
                   <Row k="Vremea" v={!slot ? 'Alege ora' : w ? wxAdvice(w, kind) : wx ? 'Prognoza apare cu ~2 săptămâni înainte' : 'Se încarcă…'} />
-                  <View style={{ marginTop: 12 }}><NavSwipe /></View>
                   <View style={{ marginTop: 14 }}>
                     {loggedIn && (
                       <View style={st.who}>
@@ -661,6 +666,8 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                     <Text style={[text.muted, { textAlign: 'center', marginTop: 10, fontSize: 13 }]}>Fără plată în aplicație. Plătești la salon.</Text>
                     {!loggedIn && <Text style={[text.muted, { textAlign: 'center', fontSize: 13 }]}>Programezi ca vizitator. Ca să-ți vezi și să-ți anulezi programările, intră în „Cont”.</Text>}
                   </View>
+                  <View style={{ marginTop: 8 }}><Row k="Unde" v="Strada Tulnicului 16, Alba Iulia" /></View>
+                  <View style={{ marginTop: 12 }}><NavSwipe /></View>
                 </View>
               </>
             )}
@@ -1008,8 +1015,8 @@ const st = StyleSheet.create({
   wait: { padding: 16, borderRadius: 20, backgroundColor: 'rgba(216,180,124,0.14)' },
   waitTitle: { fontFamily: F.bold, fontSize: 18, letterSpacing: -0.5, color: C.text, marginBottom: 4 },
   ticket: { margin: 6, marginTop: 10, padding: 16, borderRadius: 26, backgroundColor: glass(0.85) },
-  tDate: { fontFamily: F.semi, fontSize: 15, color: C.ink2 },
-  tTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 10 },
+  tDate: { fontFamily: F.semi, fontSize: 15, color: C.ink2, marginBottom: 10 },
+  tTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 },
   bigTime: { fontFamily: F.thin, fontSize: 68, lineHeight: 76, letterSpacing: -4, color: C.text, fontVariant: ['tabular-nums'] },
   wx: { flexDirection: 'row', alignItems: 'center', gap: 4 },
   wxTemp: { fontFamily: F.light, fontSize: 32, lineHeight: 34, letterSpacing: -1.5, color: C.text },
