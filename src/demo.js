@@ -31,7 +31,8 @@ export const demoProfile = {
   first_name: 'Andrei',
   last_name: 'Popescu',
   phone: '+40745123456',
-  birth_date: '1995-06-12',
+  // EXPO_PUBLIC_DEMO_BIRTHDAY=1: azi e ziua lui, ca să se vadă urarea
+  birth_date: process.env.EXPO_PUBLIC_DEMO_BIRTHDAY === '1' ? `1995-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}` : '1995-06-12',
   marketing_consent: true,
 };
 
@@ -163,7 +164,7 @@ let promos = [
   { id: 'pr2', audience: 'birthday', kind: 'gift', gift: 'aranjat barba', from_day: key(-30), to_day: null, service_ids: null, bday_before: 3, bday_after: 3, notify_before: 7, once: false, active: true, message: 'La Papu primești gratis: aranjat barba de ziua ta. Programează-te din aplicație.', used: 1 },
 ];
 export const demoPromotions = () => Promise.resolve([...promos]);
-export const demoMyPromos = () => Promise.resolve(promos.filter((p) => p.active && p.audience === 'all'));
+export const demoMyPromos = () => Promise.resolve(promos.filter((p) => p.active && (p.audience === 'all' || (p.audience === 'birthday' && process.env.EXPO_PUBLIC_DEMO_BIRTHDAY === '1'))).map((p) => (p.audience === 'birthday' ? { ...p, from_day: key(-3), to_day: key(3) } : p)));
 export async function demoSavePromotion(p) {
   await demoWait();
   const saved = { used: 0, ...promos.find((x) => x.id === p.id), ...p, id: p.id || `pr-${Date.now()}` };

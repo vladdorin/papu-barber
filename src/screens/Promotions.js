@@ -17,7 +17,7 @@ const TEMPLATES = [
 const WHO = { birthday: 'De ziua clientului', all: 'Pentru toți', new: 'Client nou', one: 'Un singur client' };
 const STATE = { on: 'Pornită', planned: 'Începe curând', stopped: 'Oprită', ended: 'Încheiată' };
 const BDAY = [['Doar în ziua lui', 0, 0], ['Săptămâna aceea', 3, 3], ['O lună în jur', 15, 15]];
-const NOTIFY = [['Cu 7 zile înainte', 7], ['Cu 3 zile înainte', 3], ['În ziua lui', 0]];
+const NOTIFY = [['Cu 7 zile înainte', 7], ['Cu 3 zile înainte', 3], ['Doar în ziua lui', 0]];
 const PERIODS = [['today', 'Doar azi'], ['weekend', 'Weekend'], ['week', '7 zile'], ['month', 'Luna asta'], ['open', 'Fără sfârșit']];
 const DAYS = [['Lu', 1], ['Ma', 2], ['Mi', 3], ['Jo', 4], ['Vi', 5], ['Sâ', 6], ['Du', 0]];
 const HOURS = [['Oricând', null, null], ['Până la 12', null, '12:00'], ['12–16', '12:00', '16:00'], ['După 16', '16:00', null]];
@@ -202,7 +202,7 @@ function PromoForm({ initial, services, onSaved, onCancel }) {
         </>
       )}
 
-      <Label>Notificarea</Label>
+      <Label>{birthday ? 'Când îl anunțăm' : 'Notificarea'}</Label>
       {birthday ? (
         <Row>
           {NOTIFY.map(([label, d]) => <Chip key={d} label={label} active={p.notify_before === d} onPress={() => set({ notify_before: d })} />)}
@@ -215,6 +215,7 @@ function PromoForm({ initial, services, onSaved, onCancel }) {
       )}
       <Input multiline style={{ minHeight: 84, textAlignVertical: 'top', paddingTop: 12 }} value={msg} onChangeText={setMessage} maxLength={180} accessibilityLabel="Mesajul pentru clienți" />
       {message !== null && <Pressable onPress={() => setMessage(null)} style={{ paddingVertical: 6 }}><Text style={st.link}>Pune textul propus</Text></Pressable>}
+      {birthday && <Text style={text.muted}>Chiar în ziua lui primește oricum „La mulți ani” de la tine, cu oferta în mesaj.</Text>}
       {(birthday || announce) && !(p.audience === 'one' && !p.client_id) && <Text style={text.muted}>{reachText}</Text>}
       {birthday && reach && !reach.auto && <Text style={text.danger}>Trimiterea automată nu e pornită pe server. Reducerea se aplică, dar clienții nu sunt anunțați de ziua lor.</Text>}
 

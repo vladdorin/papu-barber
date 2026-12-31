@@ -26,6 +26,7 @@ import {
 import { registerClientPush } from '../push';
 import { requestReminderPermission, scheduleBookingReminders } from '../reminders';
 import { addDays, beyondHorizon, buildSlots, dayString, formatTime, isAdjacentStart, lastBookableDay, monthsUntil } from '../slots';
+import { isBirthday } from '../dates';
 import { normalizePhone } from '../phone';
 import { coversService, dealFor, isOpenToAll, limitsText, periodText, rewardTag, rewardText, servicesText } from '../promo';
 import { Calendar } from '../calendar';
@@ -195,6 +196,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
   const [promos, setPromos] = useState([]);
   const [doneDeal, setDoneDeal] = useState(null); // promoția programării abia făcute
   const mine = useRef({ name: '', phone: '' });
+  const [birthdayName, setBirthdayName] = useState(null); // prenumele, doar dacă azi e ziua lui
   const [pendingWhy, setPendingWhy] = useState(null); // 'day' | 'week': cererea așteaptă aprobarea lui Papu
   const [posts, setPosts] = useState([]);
   const [loggedIn, setLoggedIn] = useState(false);
@@ -249,6 +251,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
       .then((p) => {
         if (!p) return;
         setLoggedIn(true);
+        setBirthdayName(isBirthday(p.birth_date) ? (p.first_name ?? '').trim() : null);
         mine.current = { name: `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim(), phone: p.phone || '' };
         setName((n) => n || `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim());
         setPhone((ph) => ph || p.phone || '');
@@ -467,6 +470,10 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
 
   const strip = useMemo(() => Array.from({ length: STRIP_DAYS }, (_, i) => addDays(today0(), i)), []);
   const w = slot ? weatherAt(wx, slot) : null;
+  // în ziua lui, oferta de ziua lui stă în cardul cu urarea, nu și în lista de oferte
+  const todayKey = dayString(new Date());
+  const bdayPromo = birthdayName === null ? null : promos.find((p) => p.audience === 'birthday' && p.from_day <= todayKey && p.to_day >= todayKey);
+  const otherPromos = promos.filter((p) => p !== bdayPromo);
   const usable = forOther ? promos.filter(isOpenToAll) : promos;
   const deal = dealFor(usable, service, slot);
   const lei = (v) => price({ price_ron: v });
@@ -497,11 +504,13 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
             onCta={() => scrollTo(pos.current.services)}
           />
 
+        {birthdayName !== null && <Birthday name={birthdayName} promo={bdayPromo} services={services} onBook={() => scrollTo(pos.current.services)} />}
+
         <Marquee items={['PROGRAMEAZĂ-TE ONLINE', 'PAPU THE BARBER', 'BARBERSHOP ALBA IULIA']} speed={35} style={[st.marquee, { marginTop: 14 }]} textStyle={st.marqueeText} />
 
         {/* ---------------- SERVICII */}
         <Reveal id="svc-rail" style={{ marginTop: 26 }} onY={(y) => { pos.current.services = y; }}>
-            {promos.length > 0 && <Offers promos={promos} services={services} />}
+            {otherPromos.length > 0 && <Offers promos={otherPromos} services={services} />}
             <ServiceRail promos={promos} services={services} selectedId={service?.id} onPick={pickService} W={W} />
           </Reveal>
 
@@ -719,6 +728,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
       </Animated.ScrollView>
 
       {done && !pendingWhy && <Confetti />}
+      {birthdayName !== null && <Confetti count={60} />}
 
       {/* fotografia mare */}
       <Modal visible={lightbox != null} transparent animationType="fade" onRequestClose={() => setLightbox(null)}>
@@ -783,6 +793,28 @@ function Hero({ images, height, W, scrollY, nextFree, onCta }) {
 }
 
 // Serviciile: carusel cu glisare, săgeți și puncte, poza centrată
+// „La mulți ani”, chiar în ziua clientului, cu oferta lui dacă are una
+function Birthday({ name, promo, services, onBook }) {
+  const until = promo && promo.to_day > dayString(new Date()) ? `Valabil până pe ${Number(promo.to_day.slice(8))} ${MONTHS[Number(promo.to_day.slice(5, 7)) - 1]}` : 'Valabil doar azi';
+  return (
+    <View style={[st.pad, { marginTop: 16 }]}>
+      <View style={[st.bday, shadow(12)]}>
+        <LinearGradient colors={['#fffdf9', '#f1dcb8']} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={FILL} />
+        <SerifTitle text={name ? `La mulți ani, ${name}!` : 'La mulți ani!'} size={36} />
+        <Text style={[text.body, { marginTop: 8 }]}>Papu îți urează o zi frumoasă și un an cu tunsori reușite.</Text>
+        {promo && (
+          <View style={st.bdayGift}>
+            <Text style={st.bdayLabel}>Cadoul tău</Text>
+            <Text style={st.offerTitle}>{rewardText(promo)}</Text>
+            <Text style={st.offerSub}>{[until, servicesText(promo, services), limitsText(promo)].filter(Boolean).join(' · ')}</Text>
+          </View>
+        )}
+        <Button title={promo ? 'Folosește cadoul' : 'Programează-te'} onPress={onBook} />
+      </View>
+    </View>
+  );
+}
+
 // Promoțiile valabile acum, deasupra serviciilor
 function Offers({ promos, services }) {
   return (
@@ -1028,6 +1060,9 @@ const st = StyleSheet.create({
   optName: { fontFamily: F.bold, fontSize: 19, letterSpacing: -0.5, color: C.text },
   optMeta: { fontFamily: F.body, fontSize: 14, color: C.muted, marginTop: 2 },
   who: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  bday: { borderRadius: 30, padding: 22, overflow: 'hidden', backgroundColor: '#fffdf9' },
+  bdayGift: { borderRadius: 22, paddingVertical: 14, paddingHorizontal: 18, backgroundColor: C.text, marginTop: 14 },
+  bdayLabel: { fontFamily: F.medium, fontSize: 13, color: C.brass2, marginBottom: 2 },
   offer: { borderRadius: 24, paddingVertical: 16, paddingHorizontal: 18, backgroundColor: C.text },
   offerTitle: { fontFamily: F.bold, fontSize: 20, letterSpacing: -0.5, color: C.bg },
   offerSub: { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: 'rgba(243,239,233,0.72)', marginTop: 2 },

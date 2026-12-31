@@ -41,3 +41,12 @@ export function isUnder(age, iso, now = new Date()) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(y + age, m - 1, d) > now;
 }
+
+// E azi ziua lui? 29 februarie se sărbătorește pe 28 în anii obișnuiți, ca pe server.
+export function isBirthday(iso, now = new Date()) {
+  if (!iso) return false;
+  const [, m, d] = iso.split('-').map(Number);
+  const y = now.getFullYear();
+  const day = m === 2 && d === 29 && new Date(y, 1, 29).getMonth() !== 1 ? 28 : d;
+  return now.getMonth() === m - 1 && now.getDate() === day;
+}

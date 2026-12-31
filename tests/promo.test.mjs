@@ -1,7 +1,7 @@
 // Teste pentru promoții. Rulare: node tests/promo.test.mjs
 import assert from 'node:assert/strict';
 import { autoMessage, dealFor, limitsText, periodText, promoState, quickRange } from '../src/promo.js';
-import { isUnder } from '../src/dates.js';
+import { isBirthday, isUnder } from '../src/dates.js';
 
 const tests = [];
 const t = (name, fn) => tests.push([name, fn]);
@@ -46,6 +46,14 @@ t('sub 16 ani', () => {
   assert.equal(isUnder(16, '2010-12-31', now), false);
   assert.equal(isUnder(16, '2011-01-01', now), true);
   assert.equal(isUnder(16, '', now), false);
+});
+
+t('ziua de naștere', () => {
+  assert.equal(isBirthday('1995-01-04', new Date(2027, 0, 4, 23)), true);
+  assert.equal(isBirthday('1995-01-04', new Date(2027, 0, 5)), false);
+  assert.equal(isBirthday('2000-02-29', new Date(2027, 1, 28)), true);
+  assert.equal(isBirthday('2000-02-29', new Date(2028, 1, 28)), false);
+  assert.equal(isBirthday(null), false);
 });
 
 let ok = 0;
