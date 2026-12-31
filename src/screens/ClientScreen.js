@@ -51,7 +51,8 @@ const RATIO = new Map([
   [PHOTOS.fade2, 1600 / 1066], [PHOTOS.beard, 1.5], [PHOTOS.razor, 1.5], [PHOTOS.hooks, 1600 / 2397],
   [PHOTOS.clippers, 1.5], [PHOTOS.shave, 2 / 3], [PHOTOS.fade, 1.5], [PHOTOS.pole, 2 / 3],
 ]);
-const GALLERY = [PHOTOS.fade2, PHOTOS.beard, PHOTOS.razor, PHOTOS.hooks, PHOTOS.clippers, PHOTOS.shave, PHOTOS.fade, PHOTOS.pole];
+// Poze ilustrative (nu sunt lucrările lui Papu), până se leagă Instagramul lui
+const GALLERY = [PHOTOS.tuns, PHOTOS.fade, PHOTOS.tunsBarba, PHOTOS.fade2, PHOTOS.beard, PHOTOS.razor, PHOTOS.shave, PHOTOS.clippers];
 const price = (s) => Number(s.price_ron).toLocaleString('ro-RO', { maximumFractionDigits: 2 });
 
 const WD_SHORT = ['Du', 'Lu', 'Ma', 'Mi', 'Jo', 'Vi', 'Sâ'];
@@ -470,7 +471,9 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
   const deal = dealFor(usable, service, slot);
   const lei = (v) => price({ price_ron: v });
   const kind = w ? wxKind(w.code, w.day) : null;
-  const gallery = [...posts.slice(0, 6).map((p) => ({ uri: p.imageUrl, link: p.permalink })), ...GALLERY.map((src) => ({ src }))].slice(0, 10);
+  // cu destule postări de pe Instagram arătăm doar lucrările lui Papu; altfel, pozele din aplicație
+  const realWork = posts.length >= 4;
+  const gallery = realWork ? posts.slice(0, 10).map((p) => ({ uri: p.imageUrl, link: p.permalink })) : GALLERY.map((src) => ({ src }));
 
   return (
     <View style={{ flex: 1 }}>
@@ -657,13 +660,13 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
 
         {/* ---------------- GALERIE */}
         <Reveal id="gal-head" style={[st.pad, st.section]}>
-          <Head3 title="Instagram" sub="Lucrări recente. Atinge o fotografie ca s-o vezi mare." />
+          <Head3 title={realWork ? 'Tunsori' : 'Idei de tunsori'} sub={`${realWork ? 'Făcute de Papu.' : 'Pentru data viitoare când vii.'} Atinge o poză ca s-o vezi mare.`} />
         </Reveal>
         <Reveal id="gallery3" style={[st.pad, { marginTop: 22 }]}>
             <JustifiedGallery items={gallery} width={W - 32} onOpen={setLightbox} />
           </Reveal>
         <View style={[st.pad, { alignItems: 'center' }]}>
-          <Button title="Mai multe pe Instagram" color={C.muted} full={false} onPress={() => Linking.openURL(INSTAGRAM_URL)} />
+          <Button title="Vezi mai multe pe Instagram" color={C.muted} full={false} onPress={() => Linking.openURL(INSTAGRAM_URL)} />
         </View>
 
         {/* ---------------- CONTACT */}
