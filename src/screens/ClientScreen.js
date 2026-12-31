@@ -12,7 +12,9 @@ import {
   fetchCalendarBusy,
   fetchDayHours,
   fetchInstagramPosts,
+  fetchMyBookings,
   fetchMyProfile,
+  fetchMyPromos,
   fetchServices,
   fetchWeeklyHours,
   fetchSmartEnabled,
@@ -25,11 +27,12 @@ import { registerClientPush } from '../push';
 import { requestReminderPermission, scheduleBookingReminders } from '../reminders';
 import { addDays, beyondHorizon, buildSlots, dayString, formatTime, isAdjacentStart, lastBookableDay, monthsUntil } from '../slots';
 import { normalizePhone } from '../phone';
+import { coversService, dealFor, isOpenToAll, limitsText, periodText, rewardTag, rewardText, servicesText } from '../promo';
 import { Calendar } from '../calendar';
 import { Confetti, Marquee, RevealText, Slideshow } from '../fx';
 import { registerScroller, tourRef } from '../tour';
 import { DEMO } from '../demo';
-import { C, F } from '../theme';
+import { C, F, glass } from '../theme';
 import { Button, Card, Chip, EASE, Input, SerifTitle, shadow, text } from '../kit';
 import NavSwipe from '../NavSwipe';
 import { PHOTOS, svcInfo } from '../photos';
@@ -186,6 +189,11 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [done, setDone] = useState(false);
+  const [forOther, setForOther] = useState(false); // programare din contul meu, pentru altă persoană
+  const [others, setOthers] = useState([]); // pe cine am mai programat: [{ name, phone }]
+  const [promos, setPromos] = useState([]);
+  const [doneDeal, setDoneDeal] = useState(null); // promoția programării abia făcute
+  const mine = useRef({ name: '', phone: '' });
   const [pendingWhy, setPendingWhy] = useState(null); // 'day' | 'week': cererea așteaptă aprobarea lui Papu
   const [posts, setPosts] = useState([]);
   const [loggedIn, setLoggedIn] = useState(false);
@@ -240,12 +248,30 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
       .then((p) => {
         if (!p) return;
         setLoggedIn(true);
+        mine.current = { name: `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim(), phone: p.phone || '' };
         setName((n) => n || `${p.first_name ?? ''} ${p.last_name ?? ''}`.trim());
         setPhone((ph) => ph || p.phone || '');
       })
       .catch(() => {});
   }
   useEffect(() => { prefillFromProfile(); }, []);
+  const loadPromos = () => fetchMyPromos().then(setPromos).catch((e) => console.warn('Promoții:', e.message));
+  useEffect(() => { loadPromos(); }, []);
+  useEffect(() => {
+    if (!loggedIn) return;
+    fetchMyBookings()
+      .then((list) => {
+        const seen = new Map();
+        for (const b of list) if (b.for_other && !seen.has(b.client_name)) seen.set(b.client_name, { name: b.client_name, phone: b.client_phone });
+        setOthers([...seen.values()].slice(0, 4));
+      })
+      .catch(() => {});
+  }, [loggedIn, done]);
+  function chooseWho(other) {
+    setForOther(other);
+    setName(other ? '' : mine.current.name);
+    setPhone(mine.current.phone);
+  }
   useEffect(() => { fetchInstagramPosts().then(setPosts).catch(() => setPosts([])); }, []);
   useEffect(() => { loadWeather().then(setWx).catch(() => setWx(new Map())); }, []);
 
@@ -386,17 +412,19 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
     savingRef.current = true;
     setSaving(true);
     try {
-      const booking = await createBooking({ serviceId: service.id, startsAt: slot.toISOString(), endsAt: endsAt.toISOString(), clientName: name.trim(), clientPhone: phoneRes.value });
+      const booking = await createBooking({ serviceId: service.id, startsAt: slot.toISOString(), endsAt: endsAt.toISOString(), clientName: name.trim(), clientPhone: phoneRes.value, forOther });
       const waiting = booking.status === 'pending';
       setPendingWhy(waiting ? booking.reason : null);
       // o cerere neaprobată nu intră în calendar și nu are mementouri
       if (!waiting) calendar('create', { bookingId: booking.id }).catch((e) => console.warn('Calendar sync:', e.message));
       if (!DEMO && !waiting) {
         requestReminderPermission()
-          .then((ok) => ok && scheduleBookingReminders({ id: booking.id, starts_at: slot.toISOString(), serviceName: service.name, guest: !loggedIn }))
+          .then((ok) => ok && scheduleBookingReminders({ id: booking.id, starts_at: slot.toISOString(), serviceName: service.name, guest: !loggedIn, forName: forOther ? name.trim() : null }))
           .catch((e) => console.warn('Reminders:', e.message));
       }
+      setDoneDeal(deal);
       setDone(true);
+      loadPromos(); // una „o singură dată” tocmai s-a folosit
       setTimeout(scrollToBooking, 80);
     } catch (e) {
       const taken = e.code === '23P01';
@@ -408,15 +436,15 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
       setSaving(false);
     }
   }
-  function reset() {
+  // other = imediat după, pentru altă persoană: păstrăm ziua, ca să vină împreună
+  function reset(other = false) {
     setDone(false);
     setPendingWhy(null);
     setService(null);
-    setDay(null);
+    setDay((d) => (other && d ? new Date(d) : null));
     setSlot(null);
-    setName('');
-    setPhone('');
-    prefillFromProfile();
+    chooseWho(other);
+    if (!other) prefillFromProfile();
   }
 
   // ---- program și stare „deschis acum”
@@ -438,6 +466,9 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
 
   const strip = useMemo(() => Array.from({ length: STRIP_DAYS }, (_, i) => addDays(today0(), i)), []);
   const w = slot ? weatherAt(wx, slot) : null;
+  const usable = forOther ? promos.filter(isOpenToAll) : promos;
+  const deal = dealFor(usable, service, slot);
+  const lei = (v) => price({ price_ron: v });
   const kind = w ? wxKind(w.code, w.day) : null;
   const gallery = [...posts.slice(0, 6).map((p) => ({ uri: p.imageUrl, link: p.permalink })), ...GALLERY.map((src) => ({ src }))].slice(0, 10);
 
@@ -467,7 +498,8 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
 
         {/* ---------------- SERVICII */}
         <Reveal id="svc-rail" style={{ marginTop: 26 }} onY={(y) => { pos.current.services = y; }}>
-            <ServiceRail services={services} selectedId={service?.id} onPick={pickService} W={W} />
+            {promos.length > 0 && <Offers promos={promos} services={services} />}
+            <ServiceRail promos={promos} services={services} selectedId={service?.id} onPick={pickService} W={W} />
           </Reveal>
 
         {/* ---------------- PROGRAMARE */}
@@ -479,10 +511,12 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
             {done ? (
               <View style={st.done}>
                 {!pendingWhy && <CheckMark />}
-                <SerifTitle text={pendingWhy ? 'Cererea a ajuns la Papu.' : 'Te așteptăm pe scaun.'} size={30} center style={{ marginTop: 14 }} />
+                <SerifTitle text={pendingWhy ? 'Cererea a ajuns la Papu.' : forOther ? 'Programarea e făcută.' : 'Te așteptăm pe scaun.'} size={30} center style={{ marginTop: 14 }} />
                 <Text style={[text.body, { textAlign: 'center', marginTop: 10 }]}>
-                  {longDate(day)}, la {formatTime(slot)}.{'\n'}{service.name}, {service.duration_min} min, {price(service)} lei.
+                  {longDate(day)}, la {formatTime(slot)}.{'\n'}{service.name}, {service.duration_min} min, {doneDeal ? lei(doneDeal.price) : price(service)} lei.
                 </Text>
+                {doneDeal && <Text style={[text.body, { textAlign: 'center', color: C.brass }]}>{doneDeal.label}</Text>}
+                {forOther && <Text style={[text.body, { textAlign: 'center' }]}>Pentru {name.trim()}.</Text>}
                 {pendingWhy && (
                   <Text style={[text.body, { textAlign: 'center', marginTop: 8 }]}>
                     Ai deja {pendingWhy === 'day' ? 'două programări în ziua asta' : 'patru programări în săptămâna asta'}, așa că Papu trebuie s-o aprobe. Până atunci, ora nu e rezervată.
@@ -492,7 +526,8 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                 {loggedIn && <Text style={[text.muted, { textAlign: 'center', marginTop: 4 }]}>O găsești oricând în „Cont”.</Text>}
                 {DEMO && <Text style={st.demoNote}>Versiune de test: programarea nu a fost trimisă în agenda lui Papu.</Text>}
                 <View style={{ alignSelf: 'stretch', marginTop: 16 }}><NavSwipe /></View>
-                <Button title="Programare nouă" onPress={reset} />
+                <Button title="Programare nouă" onPress={() => reset()} />
+                {loggedIn && <Button title="Programează și pe altcineva" color={C.muted} onPress={() => reset(true)} />}
               </View>
             ) : (
               <>
@@ -508,6 +543,7 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                               <Text style={st.optName}>{s.name}</Text>
                               <Text style={st.optMeta}>{s.duration_min} min</Text>
                             </View>
+                            <PromoTag promo={usable.find((p) => coversService(p, s.id))} />
                             <Text style={st.optPrice}>{price(s)}<Text style={st.optLei}> lei</Text></Text>
                           </Pressable>
                         );
@@ -589,13 +625,26 @@ export default function ClientV2({ canBook = false, onNeedChoice = () => {}, ini
                   </View>
                   <Row k="Serviciu" v={service?.name || '–'} />
                   <Row k="Durată" v={service ? `${service.duration_min} min` : '–'} />
-                  <Row k="Preț" v={service ? `${price(service)} lei` : '–'} />
+                  <Row k="Preț" v={!service ? '–' : deal && deal.price < deal.base ? <><Text style={st.oldPrice}>{price(service)}</Text>{`  ${lei(deal.price)} lei`}</> : `${price(service)} lei`} />
+                  {deal && <Row k="Promoție" v={deal.label} />}
                   <Row k="Unde" v="Strada Tulnicului 16, Alba Iulia" />
                   <Row k="Vremea" v={!slot ? 'Alege ora' : w ? wxAdvice(w, kind) : wx ? 'Prognoza apare cu ~2 săptămâni înainte' : 'Se încarcă…'} />
                   <View style={{ marginTop: 12 }}><NavSwipe /></View>
                   <View style={{ marginTop: 14 }}>
-                    <Input placeholder="Numele tău" value={name} onChangeText={setName} autoComplete="name" />
+                    {loggedIn && (
+                      <View style={st.who}>
+                        <Chip label="Pentru mine" active={!forOther} onPress={() => forOther && chooseWho(false)} />
+                        <Chip label="Pentru altcineva" active={forOther} onPress={() => !forOther && chooseWho(true)} />
+                      </View>
+                    )}
+                    {forOther && others.length > 0 && (
+                      <View style={st.who}>
+                        {others.map((o) => <Chip key={o.name} label={o.name} active={name === o.name} onPress={() => { setName(o.name); setPhone(o.phone || mine.current.phone); }} />)}
+                      </View>
+                    )}
+                    <Input placeholder={forOther ? 'Numele persoanei care vine' : 'Numele tău'} value={name} onChangeText={setName} autoComplete="name" />
                     <Input placeholder="Telefon" keyboardType="phone-pad" value={phone} onChangeText={setPhone} autoComplete="tel" />
+                    {forOther && <Text style={[text.muted, { fontSize: 13, marginBottom: 4 }]}>E numărul tău. Schimbă-l dacă Papu trebuie să sune direct persoana.</Text>}
                     <Button title={saving ? 'Se trimite…' : 'Confirmă programarea'} onPress={confirm} disabled={saving || !slot} />
                     <Text style={[text.muted, { textAlign: 'center', marginTop: 10, fontSize: 13 }]}>Fără plată în aplicație. Plătești la salon.</Text>
                     {!loggedIn && <Text style={[text.muted, { textAlign: 'center', fontSize: 13 }]}>Programezi ca vizitator. Ca să-ți vezi și să-ți anulezi programările, intră în „Cont”.</Text>}
@@ -731,7 +780,24 @@ function Hero({ images, height, W, scrollY, nextFree, onCta }) {
 }
 
 // Serviciile: carusel cu glisare, săgeți și puncte, poza centrată
-function ServiceRail({ services, selectedId, onPick, W }) {
+// Promoțiile valabile acum, deasupra serviciilor
+function Offers({ promos, services }) {
+  return (
+    <View style={[st.pad, { gap: 8, marginBottom: 26 }]}>
+      {promos.slice(0, 3).map((p) => (
+        <View key={`${p.id}-${p.from_day}`} style={st.offer}>
+          <Text style={st.offerTitle}>{rewardText(p)}{p.audience === 'birthday' ? ' de ziua ta' : p.audience === 'new' ? ' la prima programare' : ''}</Text>
+          <Text style={st.offerSub}>{cap([periodText(p.from_day, p.to_day), servicesText(p, services), limitsText(p)].filter(Boolean).join(' · '))}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+function PromoTag({ promo }) {
+  return promo ? <View style={st.promoTag}><Text style={st.promoTagText}>{rewardTag(promo)}</Text></View> : null;
+}
+
+function ServiceRail({ promos = [], services, selectedId, onPick, W }) {
   const cardW = Math.min(Math.round((Math.min(W, 560) - 32) * 0.84), 360);
   const GAP = 12;
   const step = cardW + GAP;
@@ -783,6 +849,7 @@ function ServiceRail({ services, selectedId, onPick, W }) {
                 <View style={st.railPhoto}>
                   <Image source={info.img} style={FILL} resizeMode="cover" />
                   <View style={st.svcDur}><Text style={st.svcDurText}>{s.duration_min} min</Text></View>
+                  <View style={{ position: 'absolute', top: 10, right: 10 }}><PromoTag promo={promos.find((p) => coversService(p, s.id))} /></View>
                 </View>
                 <View style={{ padding: 8, paddingTop: 14 }}>
                   <Text style={st.svcName} numberOfLines={1}>{s.name}</Text>
@@ -895,7 +962,7 @@ const st = StyleSheet.create({
   stepNText: { color: C.bg, fontFamily: F.bold, fontSize: 11 },
   stepText: { fontFamily: F.semi, fontSize: 15, letterSpacing: 0.8, textTransform: 'uppercase', color: C.text },
   stepHint: { marginLeft: 'auto', fontFamily: F.medium, fontSize: 13, color: C.muted },
-  day: { width: 58, paddingTop: 10, paddingBottom: 12, borderRadius: 20, alignItems: 'center', gap: 3, backgroundColor: 'rgba(255,255,255,0.75)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
+  day: { width: 58, paddingTop: 10, paddingBottom: 12, borderRadius: 20, alignItems: 'center', gap: 3, backgroundColor: glass(0.75), borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
   dayOn: { backgroundColor: C.text, borderColor: C.text },
   dayOff: { opacity: 0.38, backgroundColor: 'transparent', borderWidth: 1, borderColor: C.line },
   dayWd: { fontFamily: F.semi, fontSize: 11, letterSpacing: 0.8, textTransform: 'uppercase', color: C.muted },
@@ -905,7 +972,7 @@ const st = StyleSheet.create({
   slotGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   wait: { padding: 16, borderRadius: 20, backgroundColor: 'rgba(216,180,124,0.14)' },
   waitTitle: { fontFamily: F.bold, fontSize: 18, letterSpacing: -0.5, color: C.text, marginBottom: 4 },
-  ticket: { margin: 6, marginTop: 10, padding: 16, borderRadius: 26, backgroundColor: 'rgba(255,255,255,0.85)' },
+  ticket: { margin: 6, marginTop: 10, padding: 16, borderRadius: 26, backgroundColor: glass(0.85) },
   tDate: { fontFamily: F.semi, fontSize: 15, color: C.ink2 },
   tTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 4, marginBottom: 10 },
   bigTime: { fontFamily: F.thin, fontSize: 68, lineHeight: 76, letterSpacing: -4, color: C.text, fontVariant: ['tabular-nums'] },
@@ -943,20 +1010,27 @@ const st = StyleSheet.create({
   hero3Btn: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56, paddingHorizontal: 24, borderRadius: 999, backgroundColor: '#ffffff' },
   hero3BtnText: { fontFamily: F.bold, fontSize: 16, color: C.text, letterSpacing: -0.2 },
   marqueeText: { fontFamily: CONDENSED, fontSize: 24, color: C.text, letterSpacing: 0.8, textTransform: 'uppercase' },
-  rail: { borderRadius: 28, padding: 8, backgroundColor: 'rgba(255,255,255,0.82)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
+  rail: { borderRadius: 28, padding: 8, backgroundColor: glass(0.82), borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
   railPhoto: { aspectRatio: 1.6, borderRadius: 20, overflow: 'hidden', backgroundColor: '#2a241e' },
   arrow: { width: 44, height: 44, borderRadius: 22, backgroundColor: '#ffffff', alignItems: 'center', justifyContent: 'center' },
   arrowText: { fontFamily: F.semi, fontSize: 18, color: C.text, marginTop: -2 },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: 8 },
   dot: { width: 7, height: 7, borderRadius: 4, backgroundColor: 'rgba(26,24,22,0.18)' },
   dotOn: { width: 22, backgroundColor: C.text },
-  opt: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.7)', borderWidth: 1, borderColor: 'rgba(26,24,22,0.1)' },
+  opt: { flexDirection: 'row', alignItems: 'center', gap: 14, paddingVertical: 16, paddingHorizontal: 16, borderRadius: 20, backgroundColor: glass(0.7), borderWidth: 1, borderColor: 'rgba(26,24,22,0.1)' },
   optOn: { backgroundColor: '#ffffff', borderColor: C.text, borderWidth: 1.5 },
   radio: { width: 22, height: 22, borderRadius: 11, borderWidth: 1.5, borderColor: 'rgba(26,24,22,0.3)', alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: C.text },
   radioDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: C.text },
   optName: { fontFamily: F.bold, fontSize: 19, letterSpacing: -0.5, color: C.text },
   optMeta: { fontFamily: F.body, fontSize: 14, color: C.muted, marginTop: 2 },
+  who: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginBottom: 6 },
+  offer: { borderRadius: 24, paddingVertical: 16, paddingHorizontal: 18, backgroundColor: C.text },
+  offerTitle: { fontFamily: F.bold, fontSize: 20, letterSpacing: -0.5, color: C.bg },
+  offerSub: { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: 'rgba(243,239,233,0.72)', marginTop: 2 },
+  promoTag: { backgroundColor: C.brass, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 5 },
+  promoTagText: { color: '#ffffff', fontFamily: F.bold, fontSize: 13 },
+  oldPrice: { color: C.muted, textDecorationLine: 'line-through', fontFamily: F.body },
   optPrice: { fontFamily: F.semi, fontSize: 20, letterSpacing: -0.6, color: C.text },
   optLei: { fontFamily: F.serif, fontSize: 17, letterSpacing: 0, color: C.muted },
 });

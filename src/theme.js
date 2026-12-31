@@ -1,4 +1,4 @@
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 
 // Tema: lumină caldă (fildeș), sticlă mată, negru cald ca accent principal, alamă ca detaliu.
 const INK = '#1a1816';
@@ -23,6 +23,14 @@ const C2 = {
 };
 
 export const C = C2;
+
+// Sticla: pe web, alb translucid (cu blur în spate). Pe telefon nu avem blur, iar textul de dedesubt s-ar vedea
+// prin card, așa că folosim aceeași nuanță, opacă: albul amestecat cu fundalul aplicației.
+export function glass(a) {
+  if (Platform.OS === 'web') return `rgba(255,255,255,${a})`;
+  const mix = [243, 239, 233].map((c) => Math.round(255 * a + c * (1 - a)));
+  return `rgb(${mix.join(',')})`;
+}
 
 // Jocurile rămân „pe întuneric” (ecran de consolă), pe tonuri calde: espresso și alamă.
 export const CG = {
@@ -112,7 +120,7 @@ function v2Style(o) {
     r.borderRadius = (r.padding || r.paddingVertical || r.paddingHorizontal || r.overflow === 'hidden') ? 22 : 14;
     r.borderWidth = StyleSheet.hairlineWidth;
     if (r.borderColor === C2.border || r.borderColor === C2.neon || r.borderColor === undefined) r.borderColor = GLASS_EDGE;
-    if (r.backgroundColor === C2.card || r.backgroundColor === C2.surface || r.backgroundColor === undefined) r.backgroundColor = 'rgba(255,255,255,0.7)';
+    if (r.backgroundColor === C2.card || r.backgroundColor === C2.surface || r.backgroundColor === undefined) r.backgroundColor = glass(0.7);
     r.shadowColor = '#46321a';
     r.shadowOpacity = 0.1;
     r.shadowRadius = 16;

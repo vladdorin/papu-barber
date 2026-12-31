@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Image, Linking, PanResponder, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { C, F } from './theme';
+import { C, F, glass } from './theme';
 import { EASE, shadow } from './kit';
 import { SALON } from './Weather';
 
@@ -13,6 +13,7 @@ const LINKS = {
   gmaps: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ADDRESS)}`,
   apple: `https://maps.apple.com/?daddr=${encodeURIComponent(ADDRESS)}&dirflg=d`,
 };
+export const MAPS_URL = LINKS.gmaps;
 const KNOB = 56;
 
 // Dale de 256 px afișate la 128: clare pe ecrane dense. Grila e centrată pe salon.
@@ -140,7 +141,7 @@ function App({ label, dot, url }) {
 }
 
 const st = StyleSheet.create({
-  wrap: { gap: 6, padding: 6, borderRadius: 30, backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
+  wrap: { gap: 6, padding: 6, borderRadius: 30, backgroundColor: glass(0.78), borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
   wrapBig: { padding: 8 },
   map: { height: 96, borderRadius: 24, overflow: 'hidden', backgroundColor: '#e9e2d7' },
   mapBig: { height: 200 },

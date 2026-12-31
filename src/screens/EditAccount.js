@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Alert, Switch, Text, View, useWindowDimensions } from 'react-native';
 import { supabase } from '../api';
-import { formatBirthDate, parseBirthDate } from '../dates';
+import { formatBirthDate, isUnder, parseBirthDate } from '../dates';
 import { normalizePhone } from '../phone';
 import { C, Card, F, Input, NeonButton, ss } from '../ui';
 import BirthDateField from '../birthdate';
@@ -14,6 +14,7 @@ export default function EditAccount({ profile, onSaved }) {
   const [last, setLast] = useState('');
   const [phone, setPhone] = useState('');
   const [birth, setBirth] = useState('');
+  const [offers, setOffers] = useState(false);
   const [pass, setPass] = useState('');
   const [pass2, setPass2] = useState('');
   const [busy, setBusy] = useState(false);
@@ -27,6 +28,7 @@ export default function EditAccount({ profile, onSaved }) {
     setLast(profile?.last_name ?? '');
     setPhone(profile?.phone ?? '');
     setBirth(formatBirthDate(profile?.birth_date));
+    setOffers(!!profile?.marketing_consent);
     supabase.auth.getUser().then(({ data }) => setEmail(data?.user?.email ?? ''));
   }, [open]);
 
@@ -50,6 +52,7 @@ export default function EditAccount({ profile, onSaved }) {
         last_name: last.trim(),
         phone: ph.value,
         birth_date: bd.value,
+        marketing_consent: offers && !isUnder(16, bd.value), // ofertele, doar de la 16 ani
       });
       if (error) throw error;
 
@@ -128,6 +131,10 @@ export default function EditAccount({ profile, onSaved }) {
       <BirthDateField value={birth} onChange={setBirth} />
       <Text style={styles.label}>EMAIL</Text>
       <Input value={email} onChangeText={setEmail} placeholder="email@exemplu.ro" keyboardType="email-address" autoCapitalize="none" autoCorrect={false} />
+      <View style={styles.offers}>
+        <Switch value={offers} onValueChange={setOffers} trackColor={{ false: C.border, true: C.neon }} thumbColor={C.card} activeThumbColor={C.card} accessibilityLabel="Vreau oferte și promoții" />
+        <Text style={styles.offersText}>Vreau oferte (de la 16 ani)</Text>
+      </View>
       <View style={styles.gap}>
         <NeonButton title={busy ? 'Se salvează…' : 'Salvează'} color={C.neon} small onPress={saveData} disabled={busy} />
       </View>
@@ -179,4 +186,6 @@ const styles = ss({
   title: { color: C.text, fontFamily: F.display, fontSize: 22, letterSpacing: 1, textTransform: 'uppercase', marginBottom: 4 },
   label: { color: C.muted, fontFamily: F.display, fontSize: 13, letterSpacing: 1.5, marginTop: 10, marginBottom: 4 },
   gap: { marginTop: 10 },
+  offers: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 14 },
+  offersText: { color: C.text, fontFamily: F.body, fontSize: 15, flex: 1 },
 });

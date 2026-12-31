@@ -45,6 +45,7 @@ const SVC = {
 function at(n, h, m = 0) {
   const d = new Date();
   d.setDate(d.getDate() + n);
+  while (d.getDay() === 0 || d.getDay() === 6) d.setDate(d.getDate() + 1); // în weekend e închis
   d.setHours(h, m, 0, 0);
   return d;
 }
@@ -61,7 +62,8 @@ export function demoMyBookings() {
   ];
   return rows.map(([n, h, m, s, status], i) => {
     const start = at(n, h, m);
-    return { id: `my-${i}`, starts_at: iso(start), ends_at: iso(plus(start, s.duration_min)), status, services: s };
+    const child = i === 2; // una făcută pentru copil
+    return { id: `my-${i}`, starts_at: iso(start), ends_at: iso(plus(start, s.duration_min)), status, services: s, for_other: child, client_name: child ? 'Luca Popescu' : 'Andrei Popescu', client_phone: '+40745123456', ...(i === 0 ? { price_ron: 64, promo_label: '20% reducere' } : {}) };
   });
 }
 
@@ -153,3 +155,29 @@ export const demoBookingHorizon = () => Promise.resolve(demoHorizon);
 export function setDemoBookingHorizon(h) {
   demoHorizon = h && (h.weeks || h.until) ? h : null;
 }
+
+// Promoții și porecle raportate, ținute doar în memorie
+const key = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+let promos = [
+  { id: 'pr1', audience: 'all', kind: 'percent', value: 20, from_day: key(0), to_day: key(10), weekdays: null, service_ids: null, bday_before: 0, bday_after: 0, notify_before: 7, once: false, active: true, message: 'La Papu ai 20% reducere. Programează-te din aplicație.', used: 3 },
+  { id: 'pr2', audience: 'birthday', kind: 'gift', gift: 'aranjat barba', from_day: key(-30), to_day: null, service_ids: null, bday_before: 3, bday_after: 3, notify_before: 7, once: false, active: true, message: 'La Papu primești gratis: aranjat barba de ziua ta. Programează-te din aplicație.', used: 1 },
+];
+export const demoPromotions = () => Promise.resolve([...promos]);
+export const demoMyPromos = () => Promise.resolve(promos.filter((p) => p.active && p.audience === 'all'));
+export async function demoSavePromotion(p) {
+  await demoWait();
+  const saved = { used: 0, ...promos.find((x) => x.id === p.id), ...p, id: p.id || `pr-${Date.now()}` };
+  promos = [saved, ...promos.filter((x) => x.id !== saved.id)];
+  return saved;
+}
+export async function demoDeletePromotion(id) {
+  await demoWait();
+  promos = promos.filter((p) => p.id !== id);
+}
+let reported = [{ user_id: 'u1', nickname: 'Porecla_Urata', reports: 2 }];
+export const demoReported = () => Promise.resolve(reported);
+export async function demoModerate(r) {
+  await demoWait();
+  reported = reported.filter((x) => x !== r);
+}
+export const demoBoard = () => ['Foarfeca9', 'BarbosuAlba', 'Mihai_T', 'Andrei95', 'Porecla_Urata'].map((nickname, i) => ({ rnk: i + 1, nickname, score: 120 - i * 17, is_me: nickname === 'Andrei95' }));

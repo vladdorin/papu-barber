@@ -4,7 +4,7 @@ import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-nat
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, F } from './theme';
+import { C, F, glass } from './theme';
 import { blur, shadow } from './kit';
 
 export const TOP_H = 54;
@@ -125,7 +125,7 @@ const st = StyleSheet.create({
   top: {
     position: 'absolute', zIndex: 20, left: 12, right: 12, height: TOP_H, borderRadius: 999,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 20, paddingRight: 7,
-    backgroundColor: 'rgba(250,247,242,0.86)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: Platform.OS === 'web' ? 'rgba(250,247,242,0.86)' : '#f9f6f1', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)',
   },
   logo: { fontFamily: F.display, fontSize: 20, letterSpacing: -1, color: C.text },
   logoSub: { fontFamily: F.serif, fontSize: 17, letterSpacing: 0, color: C.muted },
@@ -133,7 +133,7 @@ const st = StyleSheet.create({
   bookText: { fontFamily: F.semi, fontSize: 14, color: '#fbf8f3', letterSpacing: -0.2 },
   bar: {
     position: 'absolute', zIndex: 20, left: 14, right: 14, height: TAB_H, borderRadius: 999, flexDirection: 'row', padding: 6,
-    backgroundColor: 'rgba(255,255,255,0.86)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)',
+    backgroundColor: glass(0.86), borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)',
   },
   thumb: { position: 'absolute', top: 6, bottom: 6, left: 0, borderRadius: 999, overflow: 'hidden' },
   tab: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2 },

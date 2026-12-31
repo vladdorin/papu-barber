@@ -2,26 +2,30 @@
   "expo": {
     "name": "Papu the Barber",
     "slug": "papu-barber",
-    "version": "0.1.0",
+    "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "ro.papubarber.app",
-      "icon": "./assets/icon.png"
+      "icon": "./assets/icon.png",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "ro",
+        "CFBundleAllowMixedLocalizations": true
+      }
     },
     "android": {
       "package": "ro.papubarber.app",
-      "permissions": [
-        "android.permission.RECORD_AUDIO",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
-      ],
+      "permissions": [],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#1c1e20"
-      }
+      },
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO"
+      ]
     },
     "extra": {
       "supabaseUrl": "https://shvtlfptynnkgofxoayf.supabase.co",
@@ -32,8 +36,19 @@
     },
     "plugins": [
       "expo-font",
-      "expo-audio",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false
+        }
+      ],
       "expo-asset",
+      [
+        "expo-notifications",
+        {
+          "color": "#a87b44"
+        }
+      ],
       [
         "expo-image-picker",
         {

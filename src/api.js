@@ -6,9 +6,11 @@ import { DEMO } from './demo';
 import * as Demo from './demo';
 import { buildDirectory } from './clients';
 import { DEFAULT_WEEKS } from './slots';
+import { hideNickname, withoutHidden } from './arcade/hidden';
 
 // Site-ul public: aici duc linkurile din emailuri (resetare parolă, confirmare email)
 export const SITE_URL = 'https://papu.vladvdorin.workers.dev';
+export const PRIVACY_URL = `${SITE_URL}/confidentialitate`;
 
 // Pagina a fost deschisă din linkul de resetare a parolei (web). Citim înainte ca Supabase să curețe adresa.
 export const OPENED_FROM_RECOVERY =
@@ -134,12 +136,18 @@ export async function fetchBookedRanges(fromISO, toISO) {
 }
 
 // Întoarce { id, status, reason }: status 'pending' = peste limita de programări, așteaptă aprobarea lui Papu
-export async function createBooking({ serviceId, startsAt, endsAt, clientName, clientPhone }) {
+// forOther: făcută din cont pentru altă persoană (ex. copilul)
+export async function createBooking({ serviceId, startsAt, endsAt, clientName, clientPhone, forOther = false }) {
   // DEMO: nu creăm programări reale
   if (DEMO) return Demo.demoCreateBooking({ startsAt, endsAt, clientName, clientPhone });
   // Funcția din baza de date merge și pentru vizitatori (fără cont).
   // Dacă slotul a fost luat între timp, constrângerea de excludere respinge programarea.
   const args = { p_service: serviceId, p_starts: startsAt, p_ends: endsAt, p_name: clientName, p_phone: clientPhone };
+  if (forOther) {
+    const other = await supabase.rpc('request_booking_for', args);
+    // migration-19 nerulată încă: programarea se face oricum, doar fără eticheta „pentru altcineva”
+    if (other.error?.code !== 'PGRST202') return check(other);
+  }
   const res = await supabase.rpc('request_booking', args);
   // migration-17 nerulată încă: funcția veche, fără aprobare
   if (res.error?.code === 'PGRST202') return { id: check(await supabase.rpc('create_booking', args)), status: 'confirmed' };
@@ -191,19 +199,21 @@ export async function fetchMyProfile() {
   return check(await supabase.from('profiles').select('*').eq('id', userData.user.id).maybeSingle());
 }
 
+const PROMO_COLS = ', for_other, price_ron, promo_label';
 export async function fetchMyBookings() {
   if (DEMO) return Demo.demoAuth.session() ? Demo.demoMyBookings() : [];
   // Filtrul pe client_id e necesar: pentru admin, politica de admin ar întoarce programările tuturor
   const { data: userData } = await supabase.auth.getUser();
   if (!userData.user) return [];
-  return check(
-    await supabase
+  const base = (extra) =>
+    supabase
       .from('bookings')
-      .select('id, starts_at, ends_at, status, services(name, price_ron, duration_min)')
+      .select(`id, starts_at, ends_at, status, client_name, client_phone${extra}, services(name, price_ron, duration_min)`)
       .eq('client_id', userData.user.id)
       .order('starts_at', { ascending: false })
-      .limit(50)
-  );
+      .limit(50);
+  const res = await base(PROMO_COLS);
+  return check(res.error?.code === '42703' ? await base('') : res); // 42703 = migration-19 nerulată încă
 }
 
 // ---- Lista de așteptare (doar cu cont) ----
@@ -292,6 +302,21 @@ export async function signOut() {
   await supabase.auth.signOut();
 }
 
+// Șterge definitiv contul clientului (vezi supabase/migration-18-stergere-cont.sql).
+// bookingIds: programările viitoare, ale căror evenimente se scot din Google Calendar cât mai suntem conectați.
+export async function deleteMyAccount(bookingIds = []) {
+  if (DEMO) return Demo.demoWait().then(() => Demo.demoAuth.signOut());
+  // întâi verificăm că ștergerea e posibilă, ca să nu rămână făcută pe jumătate
+  const ready = await supabase.rpc('delete_my_account', { p_confirm: false });
+  if (ready.error?.code === 'PGRST202') throw new Error('Ștergerea nu e disponibilă momentan. Sună la 0745 210 590 și îți ștergem noi contul.');
+  check(ready);
+  for (const id of bookingIds) {
+    await calendar('delete', { bookingId: id }).catch((e) => console.warn('Calendar delete:', e.message));
+  }
+  check(await supabase.rpc('delete_my_account', { p_confirm: true }));
+  await supabase.auth.signOut({ scope: 'local' }); // contul nu mai există pe server; curățăm doar telefonul
+}
+
 export async function getSession() {
   if (DEMO) return Demo.demoAuth.session();
   const { data } = await supabase.auth.getSession();
@@ -299,7 +324,7 @@ export async function getSession() {
 }
 
 export async function isAdmin() {
-  if (DEMO) return !!Demo.demoAuth.session();
+  if (DEMO) return process.env.EXPO_PUBLIC_DEMO_ROLE !== 'client' && !!Demo.demoAuth.session(); // client = capturi fără Admin
   return check(await supabase.rpc('is_admin'));
 }
 
@@ -308,14 +333,15 @@ export async function isAdmin() {
 export async function fetchBookings(fromISO, toISO) {
   if (DEMO) return Demo.demoAdminBookings(fromISO, toISO);
   // Confirmate + cele anulate de client (ca Papu să-l poată suna). Cele anulate de Papu nu mai apar.
-  const base = () =>
+  const base = (extra = '') =>
     supabase
       .from('bookings')
-      .select('id, starts_at, ends_at, client_name, client_phone, status, services(name, price_ron)')
+      .select(`id, starts_at, ends_at, client_name, client_phone, status${extra}, services(name, price_ron)`)
       .gte('starts_at', fromISO)
       .lt('starts_at', toISO)
       .order('starts_at');
-  const res = await base().or('status.eq.confirmed,cancelled_by.eq.client');
+  let res = await base(PROMO_COLS).or('status.eq.confirmed,cancelled_by.eq.client');
+  if (res.error?.code === '42703') res = await base().or('status.eq.confirmed,cancelled_by.eq.client'); // migration-19 nerulată
   // 42703 = coloana cancelled_by nu există încă (migration-13 nerulată): arătăm doar confirmatele
   if (res.error?.code === '42703') return check(await base().eq('status', 'confirmed'));
   return check(res);
@@ -478,7 +504,8 @@ export async function flappySubmit({ client_id, score, duration_ms }) {
 }
 
 export async function flappyLeaderboard({ period = 'week', limit = 5 } = {}) {
-  return check(await supabase.rpc('flappy_leaderboard', { p_period: period, p_limit: limit }));
+  if (DEMO) return withoutHidden(Demo.demoBoard());
+  return withoutHidden(check(await supabase.rpc('flappy_leaderboard', { p_period: period, p_limit: limit })));
 }
 
 // ---- Papu Run (vezi supabase/migration-6-run.sql) ----
@@ -496,7 +523,8 @@ export async function runSubmit({ client_id, score, distance_m, coins, duration_
 }
 
 export async function runLeaderboard({ period = 'week', limit = 5 } = {}) {
-  return check(await supabase.rpc('run_leaderboard', { p_period: period, p_limit: limit }));
+  if (DEMO) return withoutHidden(Demo.demoBoard());
+  return withoutHidden(check(await supabase.rpc('run_leaderboard', { p_period: period, p_limit: limit })));
 }
 
 // ---- Hair Snake (vezi supabase/migration-15-snake.sql) ----
@@ -514,5 +542,63 @@ export async function snakeSubmit({ client_id, score, tufts, golden, duration_ms
 }
 
 export async function snakeLeaderboard({ period = 'week', limit = 5 } = {}) {
-  return check(await supabase.rpc('snake_leaderboard', { p_period: period, p_limit: limit }));
+  if (DEMO) return withoutHidden(Demo.demoBoard());
+  return withoutHidden(check(await supabase.rpc('snake_leaderboard', { p_period: period, p_limit: limit })));
+}
+
+// ---- Porecle raportate (vezi supabase/migration-19-promotii-altcineva-porecle.sql) ----
+
+// Raportează porecla la Papu și o ascunde imediat pe telefonul celui care a raportat
+export async function reportNickname(nickname) {
+  await hideNickname(nickname);
+  if (DEMO) return Demo.demoWait();
+  return check(await supabase.rpc('arcade_report', { p_nickname: nickname }));
+}
+export async function fetchReportedNicknames() {
+  if (DEMO) return Demo.demoReported();
+  const res = await supabase.rpc('arcade_reported');
+  return res.error?.code === 'PGRST202' ? [] : check(res);
+}
+// action: 'ok' (rămâne), 'hide' (trebuie să aleagă alta), 'block' (nu mai apare în clasament)
+export async function moderateNickname(r, action) {
+  if (DEMO) return Demo.demoModerate(r);
+  return check(await supabase.rpc('arcade_moderate', { p_user: r.user_id, p_nickname: r.nickname, p_action: action }));
+}
+
+// ---- Promoții ----
+
+const NEEDS_19 = 'Promoțiile nu sunt pornite încă pe server: rulează migration-19 în Supabase → SQL Editor.';
+const missing19 = (e) => ['PGRST202', 'PGRST205', '42P01'].includes(e?.code);
+
+// Promoțiile mele, cu zilele în care se aplică. Fără cont: doar cele deschise tuturor.
+export async function fetchMyPromos() {
+  if (DEMO) return Demo.demoMyPromos();
+  const res = await supabase.rpc('my_promotions');
+  return missing19(res.error) ? [] : check(res);
+}
+
+// Admin: toate promoțiile, cele noi primele, fiecare cu numărul de programări care au folosit-o
+export async function fetchPromotions() {
+  if (DEMO) return Demo.demoPromotions();
+  const res = await supabase.from('promotions').select('*').order('created_at', { ascending: false });
+  if (missing19(res.error)) throw new Error(NEEDS_19);
+  const used = check(await supabase.from('bookings').select('promo_ids').not('promo_ids', 'is', null).neq('status', 'cancelled').limit(1000));
+  return check(res).map((p) => ({ ...p, used: used.filter((b) => b.promo_ids.includes(p.id)).length }));
+}
+export async function savePromotion({ used, ...promo }) {
+  if (DEMO) return Demo.demoSavePromotion(promo);
+  return check(await supabase.from('promotions').upsert(promo).select('*').single());
+}
+export async function deletePromotion(id) {
+  if (DEMO) return Demo.demoDeletePromotion(id);
+  return check(await supabase.from('promotions').delete().eq('id', id));
+}
+// { count, auto }: la câți clienți ajunge anunțul și dacă e pornită trimiterea zilnică de ziua clientului
+export async function fetchPromoReach(audience, clientId = null) {
+  if (DEMO) return { count: audience === 'one' ? 1 : 14, auto: true };
+  return check(await supabase.rpc('promo_reach', { p_audience: audience, p_client: clientId }));
+}
+export async function announcePromotion(id) {
+  if (DEMO) return Demo.demoWait().then(() => 14);
+  return check(await supabase.rpc('promo_announce', { p_id: id }));
 }

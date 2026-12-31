@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { C, F, sentence } from './theme';
+import { C, F, glass, sentence } from './theme';
 
 export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 
@@ -200,20 +200,20 @@ export function SlideTabs({ tabs, value, onChange, style }) {
 
 const k = StyleSheet.create({
   btn: { borderRadius: 999, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22 },
-  btnGlass: { backgroundColor: 'rgba(255,255,255,0.78)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
+  btnGlass: { backgroundColor: glass(0.78), borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
   btnDanger: { borderWidth: 1, borderColor: 'rgba(181,84,60,0.45)', backgroundColor: 'rgba(181,84,60,0.06)' },
   btnBrass: { borderWidth: 1, borderColor: 'rgba(168,123,68,0.5)', backgroundColor: 'rgba(216,180,124,0.12)' },
   btnText: { fontFamily: F.semi, fontSize: 15.5, letterSpacing: -0.2 },
   card: {
-    backgroundColor: 'rgba(255,255,255,0.66)',
+    backgroundColor: glass(0.66),
     borderRadius: 26,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: 'rgba(255,255,255,0.95)',
     padding: 18,
     marginBottom: 12,
   },
-  cardStrong: { backgroundColor: 'rgba(255,255,255,0.82)', borderRadius: 32 },
-  chip: { minWidth: 76, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', backgroundColor: 'rgba(255,255,255,0.74)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 2 },
+  cardStrong: { backgroundColor: glass(0.82), borderRadius: 32 },
+  chip: { minWidth: 76, paddingVertical: 12, paddingHorizontal: 16, borderRadius: 16, alignItems: 'center', backgroundColor: glass(0.74), borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)', marginBottom: 2 },
   chipOn: { backgroundColor: C.text, borderColor: C.text },
   chipText: { color: C.text, fontFamily: F.semi, fontSize: 16, letterSpacing: -0.2, fontVariant: ['tabular-nums'] },
   chipTagRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 3 },
@@ -239,7 +239,7 @@ const k = StyleSheet.create({
   sectionLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(26,24,22,0.16)' },
   eyebrow: { fontFamily: F.semi, fontSize: 12, letterSpacing: 2.2, color: C.brass, marginBottom: 10 },
   head: { marginTop: 18, marginBottom: 18 },
-  stat: { flex: 1, backgroundColor: 'rgba(255,255,255,0.72)', borderRadius: 22, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
+  stat: { flex: 1, backgroundColor: glass(0.72), borderRadius: 22, padding: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.95)' },
   statValue: { fontFamily: F.light, fontSize: 38, lineHeight: 42, letterSpacing: -1.6, color: C.text },
   statLabel: { color: C.muted, fontFamily: F.medium, fontSize: 12, letterSpacing: 0.6, textTransform: 'uppercase', marginTop: 2 },
   track: { flexDirection: 'row', padding: 4, borderRadius: 999, backgroundColor: 'rgba(26,24,22,0.06)' },

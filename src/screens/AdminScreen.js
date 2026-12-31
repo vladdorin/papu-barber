@@ -14,6 +14,8 @@ import {
   saveBookingHorizon,
   fetchBookings,
   fetchPendingBookings,
+  fetchReportedNicknames,
+  moderateNickname,
   refreshCalendarEvent,
   rejectBooking,
   setBookingDuration,
@@ -30,6 +32,7 @@ import { Calendar } from '../calendar';
 import { pickPhoto } from '../photo';
 import { svcInfo } from '../photos';
 import ManualBooking from './ManualBooking';
+import Promotions from './Promotions';
 import { ensureWeeklyPlanReminder, requestReminderPermission } from '../reminders';
 import { registerAdminPush } from '../push';
 import { C, Card, Chip, F, FadeIn, Input, NeonButton, PageHead, Section, SlideTabs, Stat, glow, text, ss } from '../ui';
@@ -137,6 +140,46 @@ function Pending({ list, onChanged }) {
             <View style={{ flex: 1 }}><NeonButton title="Aprobă" color={C.neon} small disabled={!!busy} onPress={() => answer(b, true)} /></View>
             <View style={{ flex: 1 }}><NeonButton title="Respinge" color={C.danger} small disabled={!!busy} onPress={() => answer(b, false)} /></View>
           </View>
+        </Card>
+      ))}
+    </View>
+  );
+}
+
+// Poreclele din Arcade raportate de jucători. Nu apare nimic dacă nu e nicio raportare.
+function ReportedNicknames() {
+  const [list, setList] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const load = () => fetchReportedNicknames().then(setList).catch((e) => console.warn('Porecle:', e.message));
+  useEffect(() => { load(); }, []);
+  async function act(r, action) {
+    setBusy(true);
+    try {
+      await moderateNickname(r, action);
+      await load();
+    } catch (e) {
+      Alert.alert('Nu s-a putut', e.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+  const block = (r) => Alert.alert('Blochezi jucătorul?', 'Nu mai apare deloc în clasament, nici cu altă poreclă. Programările lui nu se schimbă.', [
+    { text: 'Renunță', style: 'cancel' },
+    { text: 'Blochează', style: 'destructive', onPress: () => act(r, 'block') },
+  ]);
+  if (!list.length) return null;
+  return (
+    <View>
+      <Section>{`Porecle raportate în Arcade (${list.length})`}</Section>
+      {list.map((r) => (
+        <Card key={`${r.user_id}-${r.nickname}`}>
+          <Text style={text.strong}>{r.nickname}</Text>
+          <Text style={text.muted}>{Number(r.reports) === 1 ? 'Raportată de un jucător' : `Raportată de ${r.reports} jucători`}</Text>
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><NeonButton title="E în regulă" color={C.muted} small disabled={busy} onPress={() => act(r, 'ok')} /></View>
+            <View style={{ flex: 1 }}><NeonButton title="Ascunde" color={C.danger} small disabled={busy} onPress={() => act(r, 'hide')} /></View>
+          </View>
+          <NeonButton title="Blochează jucătorul" color={C.danger} small disabled={busy} onPress={() => block(r)} />
         </Card>
       ))}
     </View>
@@ -305,6 +348,7 @@ function Bookings() {
             {b.status === 'cancelled' && <Text style={styles.cancelledTag}>ANULATĂ DE CLIENT</Text>}
             <Text style={styles.service}>{b.services?.name} · {minutesOf(b)} min</Text>
             <Text style={text.strong}>{b.client_name}</Text>
+            {!!b.promo_label && <Text style={text.body}>De plată {Number(b.price_ron)} lei ({b.promo_label})</Text>}
             {!!b.client_phone && (
               <Pressable onPress={() => Linking.openURL(`tel:${b.client_phone}`)}>
                 <Text style={styles.phone}>SUNĂ · {b.client_phone}</Text>
@@ -767,6 +811,7 @@ export default function AdminScreen() {
     ['bookings', 'Programări', C.neon],
     ['schedule', 'Program', C.neon],
     ['services', 'Prețuri', C.neon],
+    ['promos', 'Promoții', C.neon],
   ];
   return (
     <ScrollView contentContainerStyle={styles.pad}>
@@ -779,6 +824,7 @@ export default function AdminScreen() {
             <Text style={styles.pushWarn}>Notificările la anulări nu merg încă pe acest telefon. {push.reason}</Text>
           </Card>
         )}
+        {tab === 'bookings' && <ReportedNicknames />}
         {tab === 'bookings' && <Bookings />}
         {tab === 'schedule' && (
           <View>
@@ -793,6 +839,7 @@ export default function AdminScreen() {
           </View>
         )}
         {tab === 'services' && <Services />}
+        {tab === 'promos' && <Promotions />}
       </FadeIn>
     </ScrollView>
   );

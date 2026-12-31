@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { arcadeMyProfile, arcadeSetProfile, flappyLeaderboard, getSession, runLeaderboard, snakeLeaderboard } from '../api';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { arcadeMyProfile, arcadeSetProfile, flappyLeaderboard, getSession, reportNickname, runLeaderboard, snakeLeaderboard } from '../api';
 import { C, F, FadeIn, NeonButton, PageHead, glow, ss } from '../ui';
 
 // Clasamentele jocurilor: săptămâna, luna, totalul. Pseudonimul se alege la finalul jocului.
@@ -77,6 +77,29 @@ export default function Leaderboard({ onBack }) {
       alive = false;
     };
   }, [game, period, signedIn, nameVersion]);
+
+  function report(nick) {
+    Alert.alert(`Raportezi „${nick}”?`, 'Nu o mai vezi în clasament, iar Papu decide dacă rămâne.', [
+      { text: 'Renunță', style: 'cancel' },
+      {
+        text: 'Raportează',
+        style: 'destructive',
+        onPress: async () => {
+          try {
+            await reportNickname(nick);
+          } catch (e) {
+            Alert.alert('Raportarea nu a ajuns la Papu', e.message);
+          }
+          setNameVersion((v) => v + 1);
+        },
+      },
+    ]);
+  }
+  const flag = (r) => !r.is_me && signedIn && (
+    <Pressable onPress={() => report(r.nickname)} hitSlop={8} style={styles.flag} accessibilityRole="button" accessibilityLabel={`Raportează porecla ${r.nickname}`}>
+      <Text style={styles.flagText}>⚑</Text>
+    </Pressable>
+  );
 
   const top = rows.slice(0, 3);
   const rest = rows.slice(3);
@@ -161,6 +184,7 @@ export default function Leaderboard({ onBack }) {
                 <Text style={styles.medal}>{m.label}</Text>
               </View>
               <Text style={[styles.podiumScore, { color: m.color }]}>{r.score}</Text>
+              {flag(r)}
             </View>
           </FadeIn>
         );
@@ -171,8 +195,10 @@ export default function Leaderboard({ onBack }) {
           <Text style={styles.rowRank}>{String(r.rnk).padStart(2, '0')}</Text>
           <Text style={styles.rowName}>{r.nickname}{r.is_me ? '  · tu' : ''}</Text>
           <Text style={styles.rowScore}>{r.score}</Text>
+          {flag(r)}
         </View>
       ))}
+      {signedIn && rows.some((r) => !r.is_me) && <Text style={styles.cardDesc}>Vezi o poreclă urâtă? Apasă pe ⚑ ca s-o raportezi.</Text>}
     </ScrollView>
   );
 }
@@ -212,6 +238,8 @@ const styles = ss({
   rowName: { color: C.text, fontFamily: F.bodySemi, fontSize: 15, flex: 1 },
   rowScore: { color: C.text, fontFamily: F.display, fontSize: 20 },
   me: { borderColor: C.neon },
+  flag: { width: 32, height: 32, alignItems: 'center', justifyContent: 'center' },
+  flagText: { color: C.muted, fontFamily: F.body, fontSize: 16 },
   nameCard: { borderWidth: 1, borderColor: C.border, borderRadius: 8, padding: 14, marginTop: 14, backgroundColor: C.card },
   nameRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   nameLabel: { color: C.muted, fontFamily: F.mono, fontSize: 10, letterSpacing: 1.5 },

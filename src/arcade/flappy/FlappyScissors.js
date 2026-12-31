@@ -527,7 +527,7 @@ const styles = StyleSheet.create({
   scoreWrap: { position: 'absolute', top: 30, left: 0, right: 0, alignItems: 'center' },
   score: { color: C.text, fontFamily: F.display, fontSize: 96, lineHeight: 96, textShadowColor: C.neon, textShadowRadius: 10, textShadowOffset: { width: 0, height: 0 } },
   hint: { position: 'absolute', top: E.H * 0.62, left: 24, right: 24, alignItems: 'center' },
-  hintTitle: { color: C.neon, fontFamily: F.display, fontSize: 30, letterSpacing: 1.5 },
+  hintTitle: { color: C.neon, fontFamily: F.display, fontSize: 30, letterSpacing: 1.5, textAlign: 'center' },
   hintText: { color: C.muted, fontFamily: F.body, fontSize: 14, marginTop: 6, textAlign: 'center' },
   over: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(5,6,7,0.7)' },
   overScroll: { flex: 1 },

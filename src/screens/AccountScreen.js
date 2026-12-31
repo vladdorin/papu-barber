@@ -1,7 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Linking, Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import {
+  PRIVACY_URL,
   cancelMyBooking,
+  deleteMyAccount,
   fetchMyBookings,
   fetchMyProfile,
   fetchMyWaitlist,
@@ -14,11 +16,11 @@ import {
 } from '../api';
 import { formatTime } from '../slots';
 import { normalizePhone } from '../phone';
-import { formatBirthDate, parseBirthDate } from '../dates';
+import { formatBirthDate, isUnder, parseBirthDate } from '../dates';
 import EditAccount from './EditAccount';
 import BirthDateField from '../birthdate';
 import { tourRef } from '../tour';
-import { MAPS_URL } from './ClientScreen';
+import { MAPS_URL } from '../NavSwipe';
 import { registerClientPush } from '../push';
 import { cancelBookingReminders, getReminderPermission, requestReminderPermission, syncReminders } from '../reminders';
 import { C, Card, F, FadeIn, Input, NeonButton, PageHead, SlideTabs, glow, text, ss } from '../ui';
@@ -72,6 +74,7 @@ export function AuthScreen({ message, pick = null, onGuest = null }) {
       if (!phone.ok) throw new Error(phone.error);
       const birth = parseBirthDate(form.birthDate);
       if (!birth.ok) throw new Error('Data nașterii: ' + birth.error);
+      if (isUnder(14, birth.value) && !(await parentAgrees())) return;
       if (form.password.length < 6) throw new Error('Parola trebuie să aibă minim 6 caractere.');
       await signUpClient({
         email: form.email.trim(),
@@ -80,7 +83,7 @@ export function AuthScreen({ message, pick = null, onGuest = null }) {
         lastName: form.lastName.trim(),
         phone: phone.value,
         birthDate: birth.value || '',
-        marketingConsent: form.marketingConsent,
+        marketingConsent: form.marketingConsent && !isUnder(16, birth.value), // ofertele, doar de la 16 ani
       });
       Alert.alert('Cont creat', 'Dacă ți se cere, confirmă emailul și apoi intră în cont.');
       setMode('signin');
@@ -161,12 +164,16 @@ export function AuthScreen({ message, pick = null, onGuest = null }) {
               value={form.marketingConsent}
               onValueChange={(v) => set('marketingConsent', v)}
               trackColor={{ false: C.border, true: C.neon }}
-              thumbColor={C.text}
+              thumbColor={C.card} activeThumbColor={C.card}
             />
             <Text style={[text.muted, { flex: 1, marginLeft: 10 }]}>
-              Vreau oferte și promoții. Îl poți schimba oricând.
+              Am cel puțin 16 ani și vreau oferte. Poți schimba oricând din „Detalii cont”.
             </Text>
           </View>
+          <Text style={text.muted}>
+            Prin crearea contului confirmi că ai citit{' '}
+            <Text style={{ color: C.brass, textDecorationLine: 'underline' }} onPress={() => Linking.openURL(PRIVACY_URL)}>politica de confidențialitate</Text>.
+          </Text>
         </>
       )}
 
@@ -179,6 +186,15 @@ export function AuthScreen({ message, pick = null, onGuest = null }) {
     </ScrollView>
   );
 }
+
+// Sub 14 ani: contul se face cu acordul unui părinte
+const parentAgrees = () =>
+  new Promise((resolve) => {
+    Alert.alert('Ai sub 14 ani', 'Îți poți face cont dacă un părinte e de acord. Întreabă-l întâi.', [
+      { text: 'Renunță', style: 'cancel', onPress: () => resolve(false) },
+      { text: 'Părintele e de acord', onPress: () => resolve(true) },
+    ]);
+  });
 
 // Contul clientului: date, programările mele, anulare, deconectare. Papu (admin) vede și eticheta de admin.
 // Pentru conturile fără profil: cere numele și telefonul, ca să se completeze programările
@@ -298,7 +314,8 @@ function relativeDay(date) {
 function BookingCard({ b, onCancel, onNew }) {
   const start = new Date(b.starts_at);
   const mins = Math.round((new Date(b.ends_at) - start) / 60000);
-  const price = Number(b.services?.price_ron ?? 0).toFixed(0);
+  const full = Number(b.services?.price_ron ?? 0).toFixed(0);
+  const price = b.price_ron == null ? full : Number(b.price_ron).toFixed(0); // prețul cu promoția, fixat la programare
   const date = start.toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' });
   const waiting = b.status === 'pending';
   return (
@@ -311,6 +328,7 @@ function BookingCard({ b, onCancel, onNew }) {
       </View>
       <Text style={styles.bkDate}>{date}</Text>
       <Text style={styles.bkTime}>{formatTime(start)}</Text>
+      {b.for_other && <Text style={text.body}>Pentru {b.client_name}</Text>}
       {waiting && <Text style={text.muted}>Papu trebuie s-o aprobe. Până atunci, ora nu e rezervată.</Text>}
 
       <View style={styles.bkRule} />
@@ -319,8 +337,9 @@ function BookingCard({ b, onCancel, onNew }) {
           <Text style={styles.bkService}>{b.services?.name}</Text>
           <Text style={text.muted}>Papu · {mins} min</Text>
         </View>
-        <Text style={styles.bkPrice}>{price} RON</Text>
+        <Text style={styles.bkPrice}>{full} RON</Text>
       </View>
+      {!!b.promo_label && <Text style={[text.body, { color: C.brass }]}>{b.promo_label}</Text>}
       <View style={styles.bkRule} />
       <View style={styles.bkLine}>
         <Text style={styles.bkTotalLabel}>TOTAL</Text>
@@ -427,6 +446,31 @@ export function AccountScreen({ admin = false, onReplayTour = null, onBook = nul
     ]);
   }
 
+  // Întrebăm o singură dată, dar spunem clar ce se pierde
+  function removeAccount() {
+    Alert.alert(
+      'Ștergi contul definitiv?',
+      `${upcoming.length ? 'Programările viitoare se anulează. ' : ''}Datele tale, istoricul și scorurile din Arcade se șterg și nu mai pot fi recuperate.`,
+      [
+        { text: 'Renunță', style: 'cancel' },
+        {
+          text: 'Șterge contul',
+          style: 'destructive',
+          onPress: async () => {
+            const ids = upcoming.map((b) => b.id);
+            try {
+              await deleteMyAccount(ids);
+              ids.forEach((id) => cancelBookingReminders(id).catch(() => {}));
+              Alert.alert('Contul a fost șters');
+            } catch (e) {
+              Alert.alert('Contul nu s-a șters', e.message);
+            }
+          },
+        },
+      ]
+    );
+  }
+
   async function leaveWait(w) {
     try {
       await leaveWaitlist(w.id);
@@ -488,7 +532,7 @@ export function AccountScreen({ admin = false, onReplayTour = null, onBook = nul
               <Text style={styles.histDate}>
                 {new Date(b.starts_at).toLocaleDateString('ro-RO', { day: '2-digit', month: '2-digit', year: 'numeric' })}
               </Text>
-              <Text style={[text.body, { flex: 1 }]} numberOfLines={1}>{b.services?.name}</Text>
+              <Text style={[text.body, { flex: 1 }]} numberOfLines={1}>{b.services?.name}{b.for_other ? ` · ${b.client_name}` : ''}</Text>
               {b.status === 'cancelled' && <Text style={styles.cancelled}>ANULATĂ</Text>}
               {b.status === 'pending' && <Text style={styles.cancelled}>NEAPROBATĂ</Text>}
             </View>
@@ -540,6 +584,14 @@ export function AccountScreen({ admin = false, onReplayTour = null, onBook = nul
       <Pressable onPress={signOut} style={styles.logout}>
         <Text style={styles.logoutText}>DECONECTARE</Text>
       </Pressable>
+      <Pressable onPress={() => Linking.openURL(PRIVACY_URL)} style={styles.linkBtn}>
+        <Text style={styles.linkText}>POLITICA DE CONFIDENȚIALITATE</Text>
+      </Pressable>
+      {!admin && (
+        <Pressable onPress={removeAccount} style={styles.linkBtn}>
+          <Text style={[styles.linkText, { color: C.danger }]}>ȘTERGE CONTUL</Text>
+        </Pressable>
+      )}
     </ScrollView>
   );
 }

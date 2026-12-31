@@ -34,3 +34,10 @@ export function formatBirthDate(iso) {
   const [y, m, d] = String(iso).slice(0, 10).split('-');
   return `${d}.${m}.${y}`;
 }
+
+// Sub 14 ani cerem acordul unui părinte, iar ofertele se trimit de la 16. Fără dată completată nu știm, deci nu blocăm.
+export function isUnder(age, iso, now = new Date()) {
+  if (!iso) return false;
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(y + age, m - 1, d) > now;
+}

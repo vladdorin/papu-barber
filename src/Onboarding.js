@@ -217,7 +217,7 @@ const styles = ss({
   finger: { position: 'absolute', left: 0, top: 0, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   fingerDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.neon, borderWidth: 2, borderColor: C.bg },
   ripple: { position: 'absolute', width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.neon },
-  frame: { position: 'absolute', borderWidth: 2, borderColor: C.neon, borderRadius: 8, ...glow(C.neon, 8) },
+  frame: { position: 'absolute', borderWidth: 2, borderColor: C.neon, borderRadius: 8, backgroundColor: 'transparent', ...glow(C.neon, 8) },
   card: {
     position: 'absolute',
     left: 20,

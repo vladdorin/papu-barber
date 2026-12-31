@@ -8,8 +8,8 @@ import * as Notifications from 'expo-notifications';
 const KEY = 'papu-reminders-v1'; // { [bookingId]: [notificationId, ...] | { ids: [...], guest: true } }
 const idsOf = (entry) => (Array.isArray(entry) ? entry : entry?.ids ?? []);
 const LEADS = [
-  { ms: 24 * 60 * 60 * 1000, text: (t, s, d) => `Papu the Barber îți amintește că ai programare mâine, ${d}, la ora ${t} (${s}). Strada Tulnicului nr. 16.` },
-  { ms: 60 * 60 * 1000, text: (t, s) => `Peste o oră, la ${t}, ai programare la Papu (${s}). Strada Tulnicului nr. 16.` },
+  { ms: 24 * 60 * 60 * 1000, text: (t, s, d, who) => `Papu the Barber îți amintește că ${who ? `${who} are` : 'ai'} programare mâine, ${d}, la ora ${t} (${s}). Strada Tulnicului nr. 16.` },
+  { ms: 60 * 60 * 1000, text: (t, s, d, who) => `Peste o oră, la ${t}, ${who ? `${who} are` : 'ai'} programare la Papu (${s}). Strada Tulnicului nr. 16.` },
 ];
 
 // Cum apar notificările când aplicația e deschisă
@@ -50,7 +50,8 @@ export async function requestReminderPermission() {
   return asked.granted;
 }
 
-// Programează cele două memento-uri pentru o programare. booking: { id, starts_at, serviceName, guest }
+// Programează cele două memento-uri pentru o programare. booking: { id, starts_at, serviceName, guest, forName }
+// forName: numele persoanei, când programarea e făcută pentru altcineva
 // guest: programare făcută fără cont (nu apare în „Contul meu”, deci sincronizarea contului nu o atinge)
 export async function scheduleBookingReminders(booking) {
   if (Platform.OS === 'web') return;
@@ -67,7 +68,7 @@ export async function scheduleBookingReminders(booking) {
     const id = await Notifications.scheduleNotificationAsync({
       content: {
         title: 'Papu the Barber',
-        body: lead.text(time, service, date),
+        body: lead.text(time, service, date, booking.forName),
         data: { bookingId: booking.id },
         ...(Platform.OS === 'android' ? { channelId: 'reminders' } : {}),
       },
@@ -104,7 +105,7 @@ export async function syncReminders(bookings) {
     if (!keep.has(id)) await cancelBookingReminders(id);
   }
   for (const b of upcoming) {
-    await scheduleBookingReminders({ id: b.id, starts_at: b.starts_at, serviceName: b.services?.name });
+    await scheduleBookingReminders({ id: b.id, starts_at: b.starts_at, serviceName: b.services?.name, forName: b.for_other ? b.client_name : null });
   }
 }
 
