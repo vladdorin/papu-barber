@@ -2,10 +2,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { C, CG, F, FadeIn, PageHead, glow, ss } from '../ui';
-import { V2 } from '../flavor';
 
-// Scenele din carduri: în v2 sunt mici ecrane de consolă, pe întuneric, ca jocurile
-const SC = V2 ? CG : C;
+// Scenele din carduri sunt mici ecrane de consolă, pe întuneric, ca jocurile
+const SC = CG;
 import Leaderboard from '../arcade/Leaderboard';
 import FlappyScissors from '../arcade/flappy/FlappyScissors';
 import PapuRun from '../arcade/run/PapuRun';
@@ -150,7 +149,7 @@ function GameCard({ title, desc, cta, scene, color = C.neon, delay = 0, onPress 
   return (
     <FadeIn delay={delay}>
       <Pressable onPress={onPress} onPressIn={pressIn} onPressOut={pressOut}>
-        <Animated.View style={[styles.gameCard, { borderColor: V2 ? 'rgba(255,255,255,0.95)' : color, transform: [{ scale: press }] }, glow(color, 6)]}>
+        <Animated.View style={[styles.gameCard, { borderColor: 'rgba(255,255,255,0.95)', transform: [{ scale: press }] }, glow(color, 6)]}>
           {scene}
           <View style={styles.gameBody}>
             <Text style={styles.gameTitle}>{title}</Text>

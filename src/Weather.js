@@ -1,7 +1,7 @@
 // Vremea la ora programării (Open-Meteo: gratuit, fără cheie, prognoză pe 16 zile).
 import React from 'react';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
-import { dayString } from '../slots';
+import { dayString } from './slots';
 
 export const SALON = { lat: 46.079049, lon: 23.5613829 }; // Strada Tulnicului, Alba Iulia (OpenStreetMap)
 

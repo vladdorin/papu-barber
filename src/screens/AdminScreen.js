@@ -1,9 +1,11 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import {
   addBlockedDay,
+  approveBooking,
   calendar,
   cancelBooking,
+  deleteServicePhoto,
   fetchAllServices,
   fetchBlockedDays,
   fetchSmartEnabled,
@@ -11,6 +13,11 @@ import {
   fetchBookingHorizon,
   saveBookingHorizon,
   fetchBookings,
+  fetchPendingBookings,
+  refreshCalendarEvent,
+  rejectBooking,
+  setBookingDuration,
+  uploadServicePhoto,
   fetchDayHours,
   fetchWeeklyHours,
   removeBlockedDay,
@@ -18,8 +25,10 @@ import {
   saveService,
   saveWeeklyHours,
 } from '../api';
-import { addDays, dayString, formatTime, lastBookableDay, mondayOf, nextDays } from '../slots';
+import { DEFAULT_WEEKS, addDays, dayString, formatTime, lastBookableDay, mondayOf, nextDays } from '../slots';
 import { Calendar } from '../calendar';
+import { pickPhoto } from '../photo';
+import { svcInfo } from '../photos';
 import ManualBooking from './ManualBooking';
 import { ensureWeeklyPlanReminder, requestReminderPermission } from '../reminders';
 import { registerAdminPush } from '../push';
@@ -47,7 +56,97 @@ const RANGES = [
   { key: 'pickWeek', label: 'Alege săpt.', custom: true },
 ];
 
+const minutesOf = (b) => Math.round((new Date(b.ends_at) - new Date(b.starts_at)) / 60000);
+
+// Durata unei programări: Papu o scurtează sau o lungește, iar timpul eliberat apare imediat la clienți
+function DurationEditor({ b, onClose, onSaved }) {
+  const [min, setMin] = useState(minutesOf(b));
+  const [saving, setSaving] = useState(false);
+  const end = new Date(new Date(b.starts_at).getTime() + min * 60000);
+  async function save() {
+    setSaving(true);
+    try {
+      await setBookingDuration(b, min);
+    } catch (e) {
+      Alert.alert('Nu s-a salvat', e.code === '23P01' ? 'S-ar suprapune cu programarea următoare. Alege o durată mai mică.' : e.message);
+      setSaving(false);
+      return;
+    }
+    // evenimentul vechi din Google ar ține ora ocupată, deci spunem dacă nu s-a putut actualiza
+    await refreshCalendarEvent(b.id).catch((e) =>
+      Alert.alert('Calendar', `Durata e salvată, dar evenimentul nu s-a actualizat în Google Calendar. Schimbă-l de mână acolo, altfel ora poate apărea ocupată. (${e.message})`)
+    );
+    onSaved();
+  }
+  return (
+    <View style={styles.dur}>
+      <View style={styles.durRow}>
+        <Pressable accessibilityLabel="Mai scurt cu 5 minute" disabled={min <= 5} onPress={() => setMin((m) => Math.max(5, m - 5))} style={[styles.navBtn, min <= 5 && { opacity: 0.3 }]}><Text style={styles.navText}>−</Text></Pressable>
+        <View style={{ alignItems: 'center' }}>
+          <Text style={styles.durMin}>{min} min</Text>
+          <Text style={text.muted}>gata la {formatTime(end)}</Text>
+        </View>
+        <Pressable accessibilityLabel="Mai lung cu 5 minute" disabled={min >= 240} onPress={() => setMin((m) => Math.min(240, m + 5))} style={[styles.navBtn, min >= 240 && { opacity: 0.3 }]}><Text style={styles.navText}>+</Text></Pressable>
+      </View>
+      <View style={[styles.row, { justifyContent: 'center' }]}>
+        {[15, 20, 30, 45, 60].map((m) => <Chip key={m} label={String(m)} active={m === min} onPress={() => setMin(m)} />)}
+      </View>
+      <NeonButton title={saving ? 'Se salvează…' : 'Salvează durata'} color={C.neon} small disabled={saving || min === minutesOf(b)} onPress={save} />
+      <NeonButton title="Renunță" color={C.muted} small onPress={onClose} />
+    </View>
+  );
+}
+
+// Cererile peste limită (a 3-a pe zi sau a 5-a pe săptămână). Nu țin ora ocupată până nu le aprobă Papu.
+function Pending({ list, onChanged }) {
+  const [busy, setBusy] = useState(null);
+  async function answer(b, ok) {
+    if (busy) return;
+    setBusy(b.id);
+    try {
+      if (ok) {
+        await approveBooking(b.id);
+        calendar('create', { bookingId: b.id }).catch((e) => console.warn('Calendar sync:', e.message));
+      } else {
+        await rejectBooking(b.id);
+      }
+    } catch (e) {
+      Alert.alert('Nu s-a putut', e.code === '23P01' ? 'Ora a fost ocupată între timp de altă programare. Sună clientul pentru altă oră.' : e.message);
+    } finally {
+      setBusy(null);
+      onChanged();
+    }
+  }
+  if (!list.length) return null;
+  return (
+    <View>
+      <Section>{`De aprobat (${list.length})`}</Section>
+      {list.map((b) => (
+        <Card key={b.id}>
+          <Text style={styles.when}>
+            {new Date(b.starts_at).toLocaleDateString('ro-RO', { weekday: 'short', day: 'numeric', month: 'short' })}
+            <Text style={styles.whenTime}>  {formatTime(new Date(b.starts_at))}</Text>
+          </Text>
+          <Text style={styles.service}>{b.services?.name} · {minutesOf(b)} min</Text>
+          <Text style={text.strong}>{b.client_name}</Text>
+          <Text style={text.muted}>{b.approval_reason === 'week' ? 'Are deja 4 programări în săptămâna asta.' : 'Are deja 2 programări în ziua asta.'}</Text>
+          {!!b.client_phone && (
+            <Pressable onPress={() => Linking.openURL(`tel:${b.client_phone}`)}><Text style={styles.phone}>SUNĂ · {b.client_phone}</Text></Pressable>
+          )}
+          <View style={{ flexDirection: 'row', gap: 8 }}>
+            <View style={{ flex: 1 }}><NeonButton title="Aprobă" color={C.neon} small disabled={!!busy} onPress={() => answer(b, true)} /></View>
+            <View style={{ flex: 1 }}><NeonButton title="Respinge" color={C.danger} small disabled={!!busy} onPress={() => answer(b, false)} /></View>
+          </View>
+        </Card>
+      ))}
+    </View>
+  );
+}
+
 function Bookings() {
+  const [pending, setPending] = useState([]);
+  const [editing, setEditing] = useState(null); // programarea căreia i se schimbă durata
+  const [added, setAdded] = useState(''); // confirmarea scurtă după o adăugare manuală
   const [list, setList] = useState([]);
   const [range, setRange] = useState('week');
   const [query, setQuery] = useState('');
@@ -59,7 +158,9 @@ function Bookings() {
     // aduce tot ce arată calendarul (luna curentă + 2) și filtrăm local, ca schimbarea intervalului să fie instantanee
     const from = days[0];
     const to = addDays(from, 95);
-    setList(await fetchBookings(from.toISOString(), to.toISOString()));
+    const [all, waiting] = await Promise.all([fetchBookings(from.toISOString(), to.toISOString()), fetchPendingBookings()]);
+    setList(all);
+    setPending(waiting);
   }
   useEffect(() => { load().catch((e) => Alert.alert('Eroare', e.message)); }, []);
 
@@ -146,16 +247,20 @@ function Bookings() {
       <View style={{ marginTop: 12 }}>
         {adding ? (
           <ManualBooking
-            onDone={() => {
+            onDone={(what) => {
               setAdding(false);
+              setAdded(what);
               load().catch((e) => Alert.alert('Eroare', e.message));
             }}
             onCancel={() => setAdding(false)}
           />
         ) : (
-          <NeonButton title="+ Adaugă programare" color={C.neon} onPress={() => setAdding(true)} />
+          <NeonButton title="+ Adaugă programare" color={C.neon} onPress={() => { setAdded(''); setAdding(true); }} />
         )}
+        {!!added && <Text style={[text.body, { textAlign: 'center', marginTop: 10 }]}>✓ Adăugat: {added}</Text>}
       </View>
+
+      <Pending list={pending} onChanged={() => load().catch((e) => Alert.alert('Eroare', e.message))} />
 
       <View style={{ marginTop: 12 }}>
         <Input
@@ -198,12 +303,21 @@ function Bookings() {
               <Text style={styles.whenTime}>  {formatTime(new Date(b.starts_at))}</Text>
             </Text>
             {b.status === 'cancelled' && <Text style={styles.cancelledTag}>ANULATĂ DE CLIENT</Text>}
-            <Text style={styles.service}>{b.services?.name}</Text>
+            <Text style={styles.service}>{b.services?.name} · {minutesOf(b)} min</Text>
             <Text style={text.strong}>{b.client_name}</Text>
-            <Pressable onPress={() => Linking.openURL(`tel:${b.client_phone}`)}>
-              <Text style={styles.phone}>SUNĂ · {b.client_phone}</Text>
-            </Pressable>
-            {b.status !== 'cancelled' && <NeonButton title="Anulează" color={C.danger} small onPress={() => cancel(b.id)} />}
+            {!!b.client_phone && (
+              <Pressable onPress={() => Linking.openURL(`tel:${b.client_phone}`)}>
+                <Text style={styles.phone}>SUNĂ · {b.client_phone}</Text>
+              </Pressable>
+            )}
+            {b.status !== 'cancelled' && (editing === b.id ? (
+              <DurationEditor b={b} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); load().catch((e) => Alert.alert('Eroare', e.message)); }} />
+            ) : (
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <View style={{ flex: 1 }}><NeonButton title="Schimbă durata" color={C.muted} small onPress={() => setEditing(b.id)} /></View>
+                <View style={{ flex: 1 }}><NeonButton title="Anulează" color={C.danger} small onPress={() => cancel(b.id)} /></View>
+              </View>
+            ))}
             {b.status === 'cancelled' && (
               <Pressable onPress={() => removeFromCalendar(b)} style={styles.calRemove}>
                 <Text style={styles.calRemoveText}>ȘTERGE DIN CALENDAR</Text>
@@ -216,58 +330,99 @@ function Bookings() {
   );
 }
 
-function Services() {
-  const [list, setList] = useState([]);
-  const load = () => fetchAllServices().then(setList).catch((e) => Alert.alert('Eroare', e.message));
-  useEffect(() => { load(); }, []);
+// Un serviciu: poza, numele, durata, prețul. Fără id = serviciu nou, care apare la clienți abia după salvare.
+function ServiceCard({ initial, index = 0, onSaved, onCancel }) {
+  const [s, setS] = useState({ ...initial, duration_min: String(initial.duration_min), price_ron: String(initial.price_ron) });
+  const [photo, setPhoto] = useState(null); // poză nouă, încă neîncărcată
+  const [saving, setSaving] = useState(false);
+  const isNew = !initial.id;
+  const set = (field, value) => setS((x) => ({ ...x, [field]: value }));
+  // fără poză pusă de Papu, clienții văd una din aplicație
+  const shownPhoto = photo ? { uri: photo } : isNew ? null : svcInfo(s, index).img;
 
-  function update(id, field, value) {
-    setList((l) => l.map((s) => (s.id === id ? { ...s, [field]: value } : s)));
-  }
-  async function save(s) {
+  async function choose() {
     try {
-      await saveService({
-        id: s.id,
-        name: s.name,
-        duration_min: Number(s.duration_min),
-        price_ron: Number(s.price_ron),
-        active: s.active,
-      });
-      Alert.alert('Salvat', `${s.name}: ${s.price_ron} RON`);
+      const uri = await pickPhoto();
+      if (uri) setPhoto(uri);
     } catch (e) {
-      Alert.alert('Eroare', e.message);
+      Alert.alert('Poza nu s-a putut deschide', e.message);
     }
   }
-  async function addNew() {
-    await saveService({ name: 'Serviciu nou', duration_min: 30, price_ron: 50, active: true });
-    load();
+  async function save() {
+    const duration = Number(s.duration_min);
+    const price = Number(s.price_ron.replace(',', '.'));
+    if (!s.name.trim()) return Alert.alert('Scrie numele serviciului');
+    if (!Number.isInteger(duration) || duration <= 0) return Alert.alert('Durata trebuie să fie un număr de minute');
+    if (!s.price_ron.trim() || !(price >= 0)) return Alert.alert('Prețul nu e valid');
+    setSaving(true);
+    let uploaded = null;
+    try {
+      if (photo) uploaded = await uploadServicePhoto(photo);
+      await saveService({
+        ...(isNew ? {} : { id: s.id }),
+        name: s.name.trim(),
+        duration_min: duration,
+        price_ron: price,
+        active: s.active,
+        ...(uploaded ? { photo_url: uploaded } : {}),
+      });
+    } catch (e) {
+      if (uploaded) deleteServicePhoto(uploaded).catch(() => {}); // nu lăsăm poze nefolosite pe server
+      Alert.alert('Nu s-a salvat', e.message);
+      setSaving(false);
+      return;
+    }
+    if (uploaded) {
+      deleteServicePhoto(s.photo_url).catch(() => {});
+      set('photo_url', uploaded);
+      setPhoto(null);
+    }
+    setSaving(false);
+    Alert.alert('Salvat', `${s.name.trim()}: ${price} RON`);
+    if (isNew) onSaved();
   }
+
+  return (
+    <Card color={s.active ? C.neon : undefined}>
+      <Pressable onPress={choose} style={styles.photo} accessibilityLabel="Alege poza serviciului">
+        {shownPhoto ? <Image source={shownPhoto} style={styles.photoImg} resizeMode="cover" /> : <Text style={text.muted}>Fără poză</Text>}
+        <View style={styles.photoTag}><Text style={styles.photoTagText}>{shownPhoto ? 'Schimbă poza' : 'Adaugă poză'}</Text></View>
+      </Pressable>
+      <Input placeholder="Numele serviciului" value={s.name} onChangeText={(v) => set('name', v)} />
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>MINUTE</Text>
+          <Input keyboardType="number-pad" value={s.duration_min} onChangeText={(v) => set('duration_min', v)} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.label}>RON</Text>
+          <Input keyboardType="decimal-pad" value={s.price_ron} onChangeText={(v) => set('price_ron', v)} />
+        </View>
+      </View>
+      <Pressable onPress={() => set('active', !s.active)}>
+        <Text style={[text.body, { color: s.active ? C.neon : C.muted }]}>{s.active ? '● Activ, apare pentru clienți' : '○ Inactiv, ascuns'}</Text>
+      </Pressable>
+      <NeonButton title={saving ? 'Se salvează…' : 'Salvează'} color={C.neon} small disabled={saving} onPress={save} />
+      {isNew && <NeonButton title="Renunță" color={C.muted} small disabled={saving} onPress={onCancel} />}
+    </Card>
+  );
+}
+
+function Services() {
+  const [list, setList] = useState([]);
+  const [adding, setAdding] = useState(false);
+  const load = () => fetchAllServices().then(setList).catch((e) => Alert.alert('Eroare', e.message));
+  useEffect(() => { load(); }, []);
 
   return (
     <View>
       <Section>Servicii și prețuri</Section>
-      {list.map((s) => (
-        <Card key={s.id} color={s.active ? C.neon : undefined}>
-          <Input value={s.name} onChangeText={(v) => update(s.id, 'name', v)} />
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>MINUTE</Text>
-              <Input keyboardType="number-pad" value={String(s.duration_min)} onChangeText={(v) => update(s.id, 'duration_min', v)} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.label}>RON</Text>
-              <Input keyboardType="decimal-pad" value={String(s.price_ron)} onChangeText={(v) => update(s.id, 'price_ron', v)} />
-            </View>
-          </View>
-          <Pressable onPress={() => update(s.id, 'active', !s.active)}>
-            <Text style={[text.body, { color: s.active ? C.neon : C.muted }]}>
-              {s.active ? '● Activ, apare pentru clienți' : '○ Inactiv, ascuns'}
-            </Text>
-          </Pressable>
-          <NeonButton title="Salvează" color={C.neon} small onPress={() => save(s)} />
-        </Card>
-      ))}
-      <NeonButton title="+ Serviciu nou" color={C.neon} onPress={addNew} />
+      {list.map((s, i) => <ServiceCard key={s.id} initial={s} index={i} />)}
+      {adding ? (
+        <ServiceCard initial={{ name: '', duration_min: 30, price_ron: '', active: true }} onSaved={() => { setAdding(false); load(); }} onCancel={() => setAdding(false)} />
+      ) : (
+        <NeonButton title="+ Serviciu nou" color={C.neon} onPress={() => setAdding(true)} />
+      )}
     </View>
   );
 }
@@ -303,13 +458,14 @@ function BookingHorizon() {
   }
   const loading = horizon === undefined;
   const last = lastBookableDay(horizon);
-  const until = horizon?.until;
-  const expired = until && !last; // data aleasă a trecut: limita nu se mai aplică
+  // data aleasă a trecut: revine limita standard
+  const expired = !!horizon?.until && horizon.until < dayString(new Date());
+  const until = expired ? null : horizon?.until;
+  const weeks = expired ? DEFAULT_WEEKS : horizon?.weeks || null;
   let info;
   if (loading) info = 'Se încarcă…';
-  else if (until && last) info = `Clienții pot programa până ${longDay(last)}, inclusiv. După această dată, limita se oprește singură.`;
-  else if (last) info = `Clienții pot programa până ${longDay(last)} (${horizon.weeks === 1 ? 'o săptămână' : `${horizon.weeks} săptămâni`}, cu azi inclus).`;
-  else if (expired) info = 'Data aleasă a trecut, așa că acum nu e nicio limită. Alege alta sau un număr de săptămâni.';
+  else if (until && last) info = `Clienții pot programa până ${longDay(last)}, inclusiv. După această dată, revine limita standard de ${DEFAULT_WEEKS} săptămâni.`;
+  else if (last) info = `Clienții pot programa până ${longDay(last)} (${weeks === 1 ? 'o săptămână' : `${weeks} săptămâni`}, cu azi inclus).`;
   else info = 'Fără limită: clienții văd tot calendarul, cam 2 luni înainte.';
 
   return (
@@ -321,7 +477,8 @@ function BookingHorizon() {
           <Chip
             key={String(w)}
             label={w ? `${w} săpt.` : 'Fără limită'}
-            active={!loading && !until && (horizon?.weeks || null) === w}
+            tag={w === DEFAULT_WEEKS ? 'standard' : undefined}
+            active={!loading && !until && weeks === w}
             disabled={loading || saving}
             color={C.neon}
             onPress={() => { setPicking(false); apply(w ? { weeks: w } : null); }}
@@ -672,6 +829,13 @@ const styles = ss({
     justifyContent: 'center',
     backgroundColor: C.surface,
   },
+  dur: { marginTop: 10 },
+  durRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 },
+  durMin: { color: C.text, fontFamily: F.bold, fontSize: 24, letterSpacing: -0.6 },
+  photo: { width: '100%', aspectRatio: 1.6, borderRadius: 18, overflow: 'hidden', backgroundColor: C.surface, alignItems: 'center', justifyContent: 'center', marginBottom: 6 },
+  photoImg: { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' },
+  photoTag: { position: 'absolute', right: 10, bottom: 10, backgroundColor: 'rgba(255,255,255,0.92)', borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  photoTagText: { color: C.text, fontFamily: F.semi, fontSize: 13 },
   navText: { color: C.neon, fontSize: 24, lineHeight: 26 },
   weekRange: { color: C.text, fontFamily: F.display, fontSize: 22, letterSpacing: 1 },
 });

@@ -1,10 +1,10 @@
-// Cadrul aplicației v2: fundal cald, bara de sus ca o pastilă de sticlă, tab-urile jos ca o pastilă plutitoare.
+// Cadrul aplicației: fundal cald, bara de sus ca o pastilă de sticlă, tab-urile jos ca o pastilă plutitoare.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import Svg, { Circle, Line, Path, Rect } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { C, F } from '../theme';
+import { C, F } from './theme';
 import { blur, shadow } from './kit';
 
 export const TOP_H = 54;
@@ -17,7 +17,8 @@ export function useChrome() {
 
 export function Ambient() {
   return (
-    <View style={StyleSheet.absoluteFill} pointerEvents="none">
+    // overflow hidden: petele ies din ecran, iar pe web ar lăți pagina (s-ar putea trage în lateral)
+    <View style={[StyleSheet.absoluteFill, { overflow: 'hidden' }]} pointerEvents="none">
       <LinearGradient colors={['#f8f4ef', '#f3eee7', '#ede5da']} style={StyleSheet.absoluteFill} />
       {Platform.OS === 'web' && (
         <>

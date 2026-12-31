@@ -2,93 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Dimensions, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Line } from 'react-native-svg';
 import { C, F, glow } from './ui';
-import { V2 } from './flavor';
 
 const { width: W, height: H } = Dimensions.get('window');
-
-// Loader: o foarfecă se deschide și se închide și taie ecranul pe orizontală, lăsând o linie neon.
-// Apoi logo-ul se desparte în două jumătăți, ca o tăietură, și se reunește.
-export function BarberLoader() {
-  const snip = useRef(new Animated.Value(0)).current; // deschis / închis
-  const p = useRef(new Animated.Value(0)).current; // foarfeca traversează ecranul
-  const sep = useRef(new Animated.Value(0)).current; // cele două jumătăți se despart
-
-  useEffect(() => {
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(snip, { toValue: 1, duration: 170, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-        Animated.timing(snip, { toValue: 0, duration: 170, easing: Easing.inOut(Easing.sin), useNativeDriver: true }),
-      ])
-    ).start();
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(p, { toValue: 1, duration: 1100, easing: Easing.inOut(Easing.cubic), useNativeDriver: false }),
-        Animated.timing(sep, { toValue: 1, duration: 480, easing: Easing.out(Easing.back(1.4)), useNativeDriver: true }),
-        Animated.delay(520),
-        Animated.timing(sep, { toValue: 0, duration: 420, easing: Easing.inOut(Easing.cubic), useNativeDriver: true }),
-        Animated.timing(p, { toValue: 0, duration: 0, useNativeDriver: false }),
-        Animated.delay(200),
-      ])
-    ).start();
-  }, []);
-
-  const angA = snip.interpolate({ inputRange: [0, 1], outputRange: ['24deg', '5deg'] });
-  const angB = snip.interpolate({ inputRange: [0, 1], outputRange: ['-24deg', '-5deg'] });
-  const scissorsX = p.interpolate({ inputRange: [0, 1], outputRange: [-W / 2 - 90, W / 2 + 90] });
-  const lineW = p.interpolate({ inputRange: [0, 1], outputRange: [0, W] });
-  const topY = sep.interpolate({ inputRange: [0, 1], outputRange: [0, -34] });
-  const botY = sep.interpolate({ inputRange: [0, 1], outputRange: [0, 34] });
-  const glowOp = sep.interpolate({ inputRange: [0, 1], outputRange: [0.5, 1] });
-
-  const logo = (
-    <View style={cut.logoBox}>
-      <Text style={cut.logo}>PAPU</Text>
-      <View style={cut.tag}><Text style={cut.sub}>THE BARBER</Text></View>
-    </View>
-  );
-
-  return (
-    <View style={[styles.loaderWrap, { overflow: 'hidden' }]}>
-      {/* jumătatea de sus a logo-ului */}
-      <Animated.View style={[cut.half, { top: 0, transform: [{ translateY: topY }] }]}>
-        <View style={cut.fullInner}>{logo}</View>
-      </Animated.View>
-      {/* jumătatea de jos */}
-      <Animated.View style={[cut.half, { top: H / 2, transform: [{ translateY: botY }] }]}>
-        <View style={[cut.fullInner, { top: -H / 2 }]}>{logo}</View>
-      </Animated.View>
-
-      {/* linia tăiată, crește odată cu foarfeca */}
-      <Animated.View style={[cut.line, { width: lineW, opacity: glowOp }]} />
-
-      {/* foarfeca: două lame în X, care se deschid și se închid */}
-      <Animated.View style={[cut.scissors, { transform: [{ translateX: scissorsX }] }]}>
-        <Animated.View style={[cut.blade, { transform: [{ rotate: angA }] }]}>
-          <View style={cut.bladeBar} />
-          <View style={cut.ringEnd} />
-        </Animated.View>
-        <Animated.View style={[cut.blade, { transform: [{ rotate: angB }] }]}>
-          <View style={cut.bladeBar} />
-          <View style={cut.ringEnd} />
-        </Animated.View>
-      </Animated.View>
-    </View>
-  );
-}
-
-const cut = StyleSheet.create({
-  half: { position: 'absolute', left: 0, right: 0, height: H / 2, overflow: 'hidden' },
-  fullInner: { position: 'absolute', left: 0, right: 0, top: 0, height: H, alignItems: 'center', justifyContent: 'center' },
-  logoBox: { alignItems: 'center' },
-  logo: { color: C.text, fontFamily: F.display, fontSize: 80, lineHeight: 84, letterSpacing: 10, marginRight: -10 },
-  tag: { marginTop: 6, backgroundColor: C.neon, paddingHorizontal: 12, paddingVertical: 4 },
-  sub: { color: C.bg, fontFamily: F.display, fontSize: 15, letterSpacing: 5, marginRight: -5 },
-  line: { position: 'absolute', left: 0, top: H / 2 - 1, height: 2, backgroundColor: C.neon, shadowColor: C.neon, shadowOpacity: 1, shadowRadius: 8 },
-  scissors: { position: 'absolute', left: W / 2 - 90, top: H / 2 - 90, width: 180, height: 180 },
-  blade: { position: 'absolute', left: 0, top: 0, width: 180, height: 180, alignItems: 'center', justifyContent: 'center' },
-  bladeBar: { position: 'absolute', left: 6, top: 87, width: 168, height: 6, borderRadius: 3, backgroundColor: C.neon, shadowColor: C.neon, shadowOpacity: 1, shadowRadius: 6 },
-  ringEnd: { position: 'absolute', left: 2, top: 77, width: 26, height: 26, borderRadius: 13, borderWidth: 3, borderColor: C.neon, backgroundColor: 'transparent' },
-});
 
 // Confetti verde-alb care cade din partea de sus, la confirmarea programării
 export function Confetti({ count = 36 }) {
@@ -99,7 +14,7 @@ export function Confetti({ count = 36 }) {
       dur: 1300 + Math.random() * 900,
       spin: (Math.random() > 0.5 ? 1 : -1) * (360 + Math.random() * 720),
       drift: (Math.random() - 0.5) * 140,
-      color: Math.random() > 0.3 ? C.neon : V2 ? C.brass2 : '#ffffff',
+      color: Math.random() > 0.3 ? C.neon : C.brass2,
       w: 6 + Math.random() * 6,
       h: 3 + Math.random() * 4,
       v: new Animated.Value(0),
@@ -148,9 +63,8 @@ export function Confetti({ count = 36 }) {
 
 // Diapozitive: imaginea nouă intră cu fade rapid peste cea veche, care rămâne vizibilă dedesubt
 // (deci nu există un moment negru între imagini). Fiecare imagine are un zoom lent (ken burns). images: uri sau require().
-// v2/v3: poza umple cutia (fără lățime/înălțime explicite, pozele locale ar apărea la mărimea originală).
-// v1 rămâne exact cum era.
-const IMG_FILL = V2 ? { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' } : StyleSheet.absoluteFill;
+// Poza umple cutia cu lățime/înălțime 100% (pe web, cu absoluteFill pozele locale ar apărea la mărimea originală).
+const IMG_FILL = { position: 'absolute', top: 0, left: 0, width: '100%', height: '100%' };
 
 export function Slideshow({ images, height = 420, interval = 5000, children }) {
   const [i, setI] = useState(0);
@@ -342,7 +256,6 @@ const styles = StyleSheet.create({
   marqueeText: { color: C.neon, fontFamily: 'BarlowCondensed-ExtraBold', fontSize: 16, letterSpacing: 2 },
   revealRow: { flexDirection: 'row', flexWrap: 'wrap' },
   revealWord: { flexDirection: 'row', overflow: 'hidden', marginRight: 14 },
-  loaderWrap: { flex: 1, backgroundColor: C.bg, alignItems: 'center', justifyContent: 'center' },
   ring: {
     position: 'absolute',
     width: 150,

@@ -44,10 +44,10 @@ t('data aleasă azi încă se aplică', () => {
   assert.equal(beyondHorizon('2026-12-31', { until: '2026-12-30' }, wed), true);
   assert.equal(beyondHorizon('2026-12-30', { until: '2026-12-30' }, wed), false);
 });
-t('după ce data a trecut, nu mai e nicio limită', () => {
+t('după ce data a trecut, revine limita standard de 2 săptămâni', () => {
   const h = { weeks: null, until: '2026-12-24' };
-  assert.equal(lastBookableDay(h, wed), null);
-  assert.equal(beyondHorizon('2027-02-01', h, wed), false);
+  assert.equal(beyondHorizon('2027-01-12', h, wed), false);
+  assert.equal(beyondHorizon('2027-01-13', h, wed), true);
 });
 t('obiect cu săptămâni = același lucru ca numărul', () => {
   assert.equal(beyondHorizon('2027-01-13', { weeks: 2, until: null }, wed), true);

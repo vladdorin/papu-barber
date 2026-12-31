@@ -3,12 +3,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { C, F, NeonButton, glow, ss } from './ui';
-import { V2 } from './flavor';
 import { measureTarget, scrollTour } from './tour';
 
-const ROUND_HOLE = V2 && Platform.OS === 'web';
+const ROUND_HOLE = Platform.OS === 'web'; // pe web: decupare rotunjită
 
-const TAB_ORDER = ['client', 'account', 'game', 'admin']; // ordinea tab-urilor de sus
+const TAB_ORDER = ['client', 'account', 'game', 'admin']; // ordinea tab-urilor
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const STEPS = [
@@ -41,7 +40,7 @@ const STEPS = [
     mode: 'client',
     target: null,
     title: 'Gata',
-    text: 'Ai văzut tot. Tab-urile de sus te duc oricând înapoi.',
+    text: 'Ai văzut tot. Tab-urile de jos te duc oricând înapoi.',
   },
 ];
 
@@ -212,9 +211,9 @@ export default function Onboarding({ onDone, onGoTo, tabCount = 3 }) {
 
 const styles = ss({
   dimClear: { backgroundColor: 'transparent' },
-  // v2 pe web: decupare rotunjită, cu umbra întinsă peste tot ecranul
+  // pe web: decupare rotunjită, cu umbra întinsă peste tot ecranul
   frameRound: { borderRadius: 26, borderWidth: 1.5, borderColor: C.brass, boxShadow: '0 0 0 9999px rgba(40,32,24,0.55)' },
-  dim: { position: 'absolute', backgroundColor: V2 ? 'rgba(40,32,24,0.55)' : 'rgba(5,6,7,0.8)' },
+  dim: { position: 'absolute', backgroundColor: 'rgba(40,32,24,0.55)' },
   finger: { position: 'absolute', left: 0, top: 0, width: 34, height: 34, alignItems: 'center', justifyContent: 'center' },
   fingerDot: { width: 18, height: 18, borderRadius: 9, backgroundColor: C.neon, borderWidth: 2, borderColor: C.bg },
   ripple: { position: 'absolute', width: 34, height: 34, borderRadius: 17, borderWidth: 2, borderColor: C.neon },

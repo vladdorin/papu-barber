@@ -2,8 +2,10 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createClient } from '@supabase/supabase-js';
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
-import { DEMO } from './flavor';
-import * as Demo from './v2/demo';
+import { DEMO } from './demo';
+import * as Demo from './demo';
+import { buildDirectory } from './clients';
+import { DEFAULT_WEEKS } from './slots';
 
 // Site-ul public: aici duc linkurile din emailuri (resetare parolă, confirmare email)
 export const SITE_URL = 'https://papu.vladvdorin.workers.dev';
@@ -87,7 +89,8 @@ export async function saveSmartEnabled(enabled) {
   return check(await supabase.from('app_settings').upsert({ key: 'smart_scheduling', value: { enabled } }));
 }
 
-// Până când pot programa clienții: { weeks } sau { until: 'YYYY-MM-DD' }; null = fără limită (tot calendarul)
+// Până când pot programa clienții: { weeks } sau { until: 'YYYY-MM-DD' }; null = fără limită (salvat ca weeks: 0).
+// Nesetat = limita standard, 2 săptămâni.
 export async function fetchBookingHorizon() {
   if (DEMO) return Demo.demoBookingHorizon();
   const rows = check(await supabase.from('app_settings').select('value').eq('key', 'booking_horizon'));
@@ -99,26 +102,27 @@ export async function fetchBookingHorizon() {
       v = null;
     }
   }
-  const w = Number(v?.weeks);
   const until = typeof v?.until === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v.until) ? v.until : null;
   if (until) return { weeks: null, until };
-  return Number.isFinite(w) && w > 0 ? { weeks: w, until: null } : null;
+  const w = v?.weeks == null ? DEFAULT_WEEKS : Number(v.weeks);
+  return w > 0 ? { weeks: w, until: null } : null;
 }
 
 // horizon: { weeks } sau { until } sau null (fără limită)
 export async function saveBookingHorizon(horizon) {
-  const value = { weeks: horizon?.until ? null : horizon?.weeks || null, until: horizon?.until || null };
+  const value = { weeks: horizon?.until ? null : horizon?.weeks || 0, until: horizon?.until || null };
   if (DEMO) return Demo.demoWait().then(() => Demo.setDemoBookingHorizon(value));
   return check(await supabase.from('app_settings').upsert({ key: 'booking_horizon', value }));
 }
 
 // Admin: programare adăugată manual (ex. client care a venit fără programare)
-export async function addManualBooking({ serviceId, startsAt, endsAt, clientName, clientPhone }) {
-  if (DEMO) return Demo.demoWait().then(() => ({ id: 'demo-manual' }));
+// Telefonul e opțional; clientId leagă programarea de contul clientului (o vede și el în „Cont”).
+export async function addManualBooking({ serviceId, startsAt, endsAt, clientName, clientPhone, clientId = null }) {
+  if (DEMO) return Demo.demoAddBooking({ startsAt, endsAt, clientName, clientPhone });
   const row = check(
     await supabase
       .from('bookings')
-      .insert({ service_id: serviceId, starts_at: startsAt, ends_at: endsAt, client_name: clientName, client_phone: clientPhone, status: 'confirmed' })
+      .insert({ service_id: serviceId, starts_at: startsAt, ends_at: endsAt, client_name: clientName, client_phone: clientPhone || '', client_id: clientId, status: 'confirmed' })
       .select('id')
       .single()
   );
@@ -129,21 +133,17 @@ export async function fetchBookedRanges(fromISO, toISO) {
   return check(await supabase.rpc('booked_ranges', { from_ts: fromISO, to_ts: toISO }));
 }
 
+// Întoarce { id, status, reason }: status 'pending' = peste limita de programări, așteaptă aprobarea lui Papu
 export async function createBooking({ serviceId, startsAt, endsAt, clientName, clientPhone }) {
   // DEMO: nu creăm programări reale
-  if (DEMO) return Demo.demoWait(700).then(() => ({ id: 'demo-booking' }));
+  if (DEMO) return Demo.demoCreateBooking({ startsAt, endsAt, clientName, clientPhone });
   // Funcția din baza de date merge și pentru vizitatori (fără cont).
   // Dacă slotul a fost luat între timp, constrângerea de excludere respinge programarea.
-  const id = check(
-    await supabase.rpc('create_booking', {
-      p_service: serviceId,
-      p_starts: startsAt,
-      p_ends: endsAt,
-      p_name: clientName,
-      p_phone: clientPhone,
-    })
-  );
-  return { id };
+  const args = { p_service: serviceId, p_starts: startsAt, p_ends: endsAt, p_name: clientName, p_phone: clientPhone };
+  const res = await supabase.rpc('request_booking', args);
+  // migration-17 nerulată încă: funcția veche, fără aprobare
+  if (res.error?.code === 'PGRST202') return { id: check(await supabase.rpc('create_booking', args)), status: 'confirmed' };
+  return check(res);
 }
 
 // Apelează funcția calendar-sync. Pentru acțiunile de admin trimite automat tokenul de sesiune.
@@ -159,7 +159,7 @@ export async function calendar(action, body = {}) {
 // Intervalele ocupate din Google Calendar, ca { starts_at, ends_at } (la fel ca booked_ranges)
 export async function fetchCalendarBusy(fromISO, toISO) {
   const { busy } = await calendar('busy', { from: fromISO, to: toISO });
-  return busy.map((b) => ({ starts_at: b.start, ends_at: b.end }));
+  return busy.map((b) => ({ starts_at: b.start, ends_at: b.end, external: true }));
 }
 
 // ---- Conturi clienți ----
@@ -321,6 +321,55 @@ export async function fetchBookings(fromISO, toISO) {
   return check(res);
 }
 
+// Cererile peste limita anti-spam, care așteaptă răspunsul lui Papu (doar cele viitoare)
+export async function fetchPendingBookings() {
+  if (DEMO) return Demo.demoPendingBookings();
+  const res = await supabase
+    .from('bookings')
+    .select('id, starts_at, ends_at, client_name, client_phone, status, approval_reason, services(name, price_ron)')
+    .eq('status', 'pending')
+    .gt('starts_at', new Date().toISOString())
+    .order('starts_at');
+  if (res.error?.code === '42703') return []; // migration-17 nerulată încă
+  return check(res);
+}
+
+export async function approveBooking(id) {
+  if (DEMO) return Demo.demoAnswer(id, true);
+  const rows = check(await supabase.from('bookings').update({ status: 'confirmed' }).eq('id', id).eq('status', 'pending').select('id'));
+  if (!rows.length) throw new Error('Cererea nu mai există. Poate a retras-o clientul.');
+}
+
+export async function rejectBooking(id) {
+  if (DEMO) return Demo.demoAnswer(id, false);
+  check(await supabase.from('bookings').update({ status: 'cancelled', cancelled_by: 'admin' }).eq('id', id).eq('status', 'pending').select('id'));
+}
+
+// Schimbă durata unei programări. Timpul eliberat devine imediat disponibil pentru clienți.
+// Dacă se suprapune cu programarea următoare, baza de date refuză (cod 23P01).
+export async function setBookingDuration(b, minutes) {
+  const endsAt = new Date(new Date(b.starts_at).getTime() + minutes * 60000).toISOString();
+  if (DEMO) return Demo.demoSetEnd(b.id, endsAt);
+  const rows = check(await supabase.from('bookings').update({ ends_at: endsAt }).eq('id', b.id).eq('status', 'confirmed').select('id'));
+  if (!rows.length) throw new Error('Programarea nu mai e activă.');
+}
+
+// Evenimentul din Google Calendar după o schimbare: îl ștergem pe cel vechi și îl creăm din nou, cu ora nouă de final
+export async function refreshCalendarEvent(id) {
+  await calendar('delete', { bookingId: id });
+  await calendar('create', { bookingId: id });
+}
+
+// Clienții cunoscuți (conturi + cei din programările trecute), pentru căutarea din „Adaugă programare”
+export async function fetchClients() {
+  if (DEMO) return buildDirectory(Demo.demoClients());
+  const [profiles, bookings] = await Promise.all([
+    supabase.from('profiles').select('id, first_name, last_name, phone').order('created_at', { ascending: false }).limit(1000),
+    supabase.from('bookings').select('client_name, client_phone, service_id, starts_at').order('starts_at', { ascending: false }).limit(1000),
+  ]);
+  return buildDirectory({ profiles: check(profiles), bookings: check(bookings) });
+}
+
 export async function cancelBooking(id) {
   if (DEMO) return Demo.demoWait();
   return markCancelled(id, 'admin');
@@ -333,6 +382,20 @@ export async function fetchAllServices() {
 export async function saveService(service) {
   if (DEMO) return Demo.demoWait();
   return check(await supabase.from('services').upsert(service));
+}
+
+const PHOTO_PATH = '/object/public/services/';
+// Încarcă poza unui serviciu și întoarce adresa ei publică. Nume nou de fiecare dată, ca să nu rămână poza veche în cache.
+export async function uploadServicePhoto(uri) {
+  if (DEMO) return Demo.demoWait().then(() => uri);
+  const data = await (await fetch(uri)).arrayBuffer();
+  const path = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}.jpg`;
+  check(await supabase.storage.from('services').upload(path, data, { contentType: 'image/jpeg', cacheControl: '31536000' }));
+  return supabase.storage.from('services').getPublicUrl(path).data.publicUrl;
+}
+export async function deleteServicePhoto(url) {
+  if (DEMO || !url?.includes(PHOTO_PATH)) return;
+  await supabase.storage.from('services').remove([url.split(PHOTO_PATH)[1]]);
 }
 
 export async function saveWeeklyHours(rows) {

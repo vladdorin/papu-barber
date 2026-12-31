@@ -1,7 +1,6 @@
 import React, { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, FadeIn } from './ui';
-import { V2 } from './flavor';
 import { dayString } from './slots';
 
 // Calendar lunar: săptămânile încep luni. Zilele închise sunt tăiate, cele cu program special au un punct.
@@ -123,16 +122,14 @@ const styles = StyleSheet.create({
     backgroundColor: C.surface,
   },
   navText: { color: C.neon, fontSize: 24, lineHeight: 26 },
-  month: V2
-    ? { color: C.text, fontFamily: F.bold, fontSize: 22, letterSpacing: -0.6 }
-    : { color: C.text, fontFamily: F.display, fontSize: 28, letterSpacing: 1, textTransform: 'uppercase' },
+  month: { color: C.text, fontFamily: F.bold, fontSize: 22, letterSpacing: -0.6 },
   weekRow: { flexDirection: 'row', marginBottom: 4 },
   wd: { flex: 1, textAlign: 'center', color: C.muted, fontFamily: F.display, fontSize: 16 },
   row: { flexDirection: 'row' },
   cell: { flex: 1, height: 56, padding: 3 },
   dayBox: {
     flex: 1,
-    borderRadius: V2 ? 14 : 4,
+    borderRadius: 14,
     borderWidth: 1,
     borderColor: 'transparent',
     alignItems: 'center',
@@ -140,11 +137,11 @@ const styles = StyleSheet.create({
     backgroundColor: C.card,
   },
   today: { borderColor: C.neon },
-  blockedBox: { backgroundColor: V2 ? 'transparent' : '#0a0a0a' },
+  blockedBox: { backgroundColor: 'transparent' },
   sel: { backgroundColor: C.neon, borderColor: C.neon },
   dayText: { color: C.text, fontFamily: F.display, fontSize: 22 },
-  selText: { color: V2 ? C.bg : '#000' },
-  offText: { color: V2 ? '#cdc5ba' : '#3a3f44' },
+  selText: { color: C.bg },
+  offText: { color: '#cdc5ba' },
   strike: { color: C.danger, textDecorationLine: 'line-through' },
   dot: { position: 'absolute', bottom: 5, width: 4, height: 4, borderRadius: 2, backgroundColor: C.neon },
 });

@@ -1,4 +1,6 @@
-// Date de test pentru varianta v2 în modul DEMO (EXPO_PUBLIC_DEMO=1).
+// Modul DEMO, doar pentru teste locale (EXPO_PUBLIC_DEMO=1; build-ul de producție nu-l setează).
+export const DEMO = process.env.EXPO_PUBLIC_DEMO === '1';
+
 // Scopul: să se vadă toate ecranele (cont, admin, liste) fără login real și fără să scrie nimic în baza de date.
 // Serviciile, programul și orele libere rămân cele reale (citire publică).
 
@@ -96,13 +98,57 @@ export function demoAdminBookings(fromISO, toISO) {
       });
     });
   }
-  return out;
+  const mine = added.filter((b) => new Date(b.starts_at) >= from && new Date(b.starts_at) < to);
+  return [...out, ...mine]
+    .map((b) => (ends[b.id] ? { ...b, ends_at: ends[b.id] } : b))
+    .sort((a, b) => a.starts_at.localeCompare(b.starts_at));
 }
+
+// Schimbările făcute în demo (programări adăugate, durate, cereri), ținute doar în memorie
+const added = [];
+const ends = {};
+let seq = 0;
+const row = ({ startsAt, endsAt, clientName, clientPhone }, status) => ({
+  id: `demo-${++seq}`, starts_at: startsAt, ends_at: endsAt, client_name: clientName, client_phone: clientPhone || '', status, services: { name: 'Tuns', price_ron: 65 },
+});
+export async function demoAddBooking(b) {
+  await demoWait();
+  const r = row(b, 'confirmed');
+  added.push(r);
+  return { id: r.id };
+}
+let pending = [
+  { ...row({ startsAt: iso(at(2, 12)), endsAt: iso(at(2, 12, 45)), clientName: 'Radu Pop', clientPhone: '+40745000111' }, 'pending'), approval_reason: 'day' },
+  { ...row({ startsAt: iso(at(4, 16)), endsAt: iso(at(4, 16, 45)), clientName: 'Alex Muntean', clientPhone: '+40745000222' }, 'pending'), approval_reason: 'week' },
+];
+export const demoPendingBookings = () => Promise.resolve(pending);
+export async function demoAnswer(id, ok) {
+  await demoWait();
+  const p = pending.find((x) => x.id === id);
+  pending = pending.filter((x) => x !== p);
+  if (ok && p) added.push({ ...p, status: 'confirmed' });
+}
+export async function demoSetEnd(id, endsAt) {
+  await demoWait();
+  ends[id] = endsAt;
+}
+// a 3-a programare făcută în demo pe aceeași zi primește răspunsul „așteaptă aprobarea”
+const demoDays = {};
+export async function demoCreateBooking(b) {
+  await demoWait(700);
+  const day = b.startsAt.slice(0, 10);
+  demoDays[day] = (demoDays[day] || 0) + 1;
+  return demoDays[day] > 2 ? { id: 'demo-booking', status: 'pending', reason: 'day' } : { id: 'demo-booking', status: 'confirmed' };
+}
+export const demoClients = () => ({
+  profiles: [{ id: 'p1', first_name: 'Ionuț', last_name: 'Stan', phone: '+40745333444' }],
+  bookings: NAMES.map((n, i) => ({ client_name: n, client_phone: i % 4 === 3 ? '' : `+4074500${1000 + i * 37}`, service_id: null, starts_at: '' })),
+});
 
 export const demoWait = (ms = 450) => new Promise((r) => setTimeout(r, ms));
 
 // setarea „programări în avans”, ținută doar în memorie în modul demo
-let demoHorizon = null;
+let demoHorizon = { weeks: 2, until: null };
 export const demoBookingHorizon = () => Promise.resolve(demoHorizon);
 export function setDemoBookingHorizon(h) {
   demoHorizon = h && (h.weeks || h.until) ? h : null;

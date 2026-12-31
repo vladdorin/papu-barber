@@ -33,7 +33,15 @@
     "plugins": [
       "expo-font",
       "expo-audio",
-      "expo-asset"
+      "expo-asset",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Alege o poză pentru serviciu.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "owner": "vladvdorin",
     "icon": "./assets/icon.png",
@@ -41,8 +49,8 @@
       "favicon": "./assets/favicon.png",
       "name": "Papu the Barber",
       "shortName": "Papu",
-      "backgroundColor": "#1c1e20",
-      "themeColor": "#1c1e20"
+      "backgroundColor": "#f3efe9",
+      "themeColor": "#f3efe9"
     }
   }
 }

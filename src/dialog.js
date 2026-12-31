@@ -4,7 +4,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Alert, Animated, Easing, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { C, F, NeonButton, glow } from './ui';
-import { V2 } from './flavor';
 
 let push = null;
 const pending = [];
@@ -99,7 +98,7 @@ const styles = StyleSheet.create({
     backgroundColor: C.card,
     borderWidth: 1,
     borderColor: C.border,
-    borderRadius: V2 ? 28 : 6,
+    borderRadius: 28,
     paddingHorizontal: 20,
     paddingTop: 22,
     paddingBottom: 14,
@@ -107,9 +106,7 @@ const styles = StyleSheet.create({
     ...glow('#000000', 12),
   },
   bar: { position: 'absolute', top: 0, left: 0, right: 0, height: 3, backgroundColor: C.pink },
-  title: V2
-    ? { color: C.text, fontFamily: F.bold, fontSize: 24, lineHeight: 29, letterSpacing: -0.8 }
-    : { color: C.text, fontFamily: F.display, fontSize: 26, lineHeight: 31, letterSpacing: 1, textTransform: 'uppercase' },
+  title: { color: C.text, fontFamily: F.bold, fontSize: 24, lineHeight: 29, letterSpacing: -0.8 },
   message: { color: C.muted, fontFamily: F.body, fontSize: 15, lineHeight: 22, marginTop: 8 },
   secondary: { alignSelf: 'center', paddingVertical: 12, paddingHorizontal: 20, marginTop: 2 },
   secondaryText: { color: C.muted, fontFamily: F.semi, fontSize: 14, letterSpacing: 2, textTransform: 'uppercase' },

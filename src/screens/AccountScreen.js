@@ -300,16 +300,18 @@ function BookingCard({ b, onCancel, onNew }) {
   const mins = Math.round((new Date(b.ends_at) - start) / 60000);
   const price = Number(b.services?.price_ron ?? 0).toFixed(0);
   const date = start.toLocaleDateString('ro-RO', { weekday: 'long', day: 'numeric', month: 'long' });
+  const waiting = b.status === 'pending';
   return (
     <Card color={C.neon} style={styles.bk}>
       <View style={styles.bkTop}>
-        <View style={styles.bkBadge}>
-          <Text style={styles.bkBadgeText}>✓ CONFIRMATĂ</Text>
+        <View style={[styles.bkBadge, waiting && { backgroundColor: C.brass }]}>
+          <Text style={styles.bkBadgeText}>{waiting ? 'AȘTEAPTĂ APROBAREA' : '✓ CONFIRMATĂ'}</Text>
         </View>
         <Text style={styles.bkWhen}>{relativeDay(start)}</Text>
       </View>
       <Text style={styles.bkDate}>{date}</Text>
       <Text style={styles.bkTime}>{formatTime(start)}</Text>
+      {waiting && <Text style={text.muted}>Papu trebuie s-o aprobe. Până atunci, ora nu e rezervată.</Text>}
 
       <View style={styles.bkRule} />
       <View style={styles.bkLine}>
@@ -332,7 +334,7 @@ function BookingCard({ b, onCancel, onNew }) {
         </View>
       )}
       <Pressable onPress={onCancel} style={styles.bkCancelBtn}>
-        <Text style={styles.bkCancel}>ANULEAZĂ PROGRAMAREA</Text>
+        <Text style={styles.bkCancel}>{waiting ? 'RETRAGE CEREREA' : 'ANULEAZĂ PROGRAMAREA'}</Text>
       </Pressable>
 
       <View style={styles.bkRule} />
@@ -434,7 +436,7 @@ export function AccountScreen({ admin = false, onReplayTour = null, onBook = nul
     }
   }
 
-  const upcoming = bookings.filter((b) => b.status === 'confirmed' && new Date(b.starts_at) > new Date());
+  const upcoming = bookings.filter((b) => b.status !== 'cancelled' && new Date(b.starts_at) > new Date());
   const past = bookings.filter((b) => !upcoming.includes(b));
   const freed = waitlist.filter((w) => w.freed_at).length;
   const initials = profile
@@ -488,6 +490,7 @@ export function AccountScreen({ admin = false, onReplayTour = null, onBook = nul
               </Text>
               <Text style={[text.body, { flex: 1 }]} numberOfLines={1}>{b.services?.name}</Text>
               {b.status === 'cancelled' && <Text style={styles.cancelled}>ANULATĂ</Text>}
+              {b.status === 'pending' && <Text style={styles.cancelled}>NEAPROBATĂ</Text>}
             </View>
           ))}
         </Fold>

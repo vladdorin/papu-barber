@@ -1,9 +1,9 @@
-// Componentele de bază ale variantei v2 (lumină caldă, sticlă mată, pastile).
+// Componentele de bază ale temei (lumină caldă, sticlă mată, pastile).
 // Au aceleași props ca cele din ui.js, ca ecranele existente să meargă neschimbate.
 import React, { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
-import { C, F, sentence } from '../theme';
+import { C, F, sentence } from './theme';
 
 export const EASE = Easing.bezier(0.16, 1, 0.3, 1);
 

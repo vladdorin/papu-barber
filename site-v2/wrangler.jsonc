@@ -1,9 +1,0 @@
-{
-  "$schema": "../node_modules/wrangler/config-schema.json",
-  // Varianta v2 a site-ului, separată de worker-ul „papu” (aplicația actuală)
-  "name": "papu-v2",
-  "compatibility_date": "2026-12-17",
-  "assets": {
-    "directory": "."
-  }
-}

@@ -31,7 +31,9 @@ function fitsSmart(start, end, open, close, bookedRanges, minMs) {
   }
   const before = start.getTime() - prevEnd;
   const after = nextStart - end.getTime();
-  return (before === 0 || before >= minMs) && (after === 0 || after >= minMs);
+  // lipit de programarea dinainte: cea mai bună așezare posibilă, chiar dacă rămân câteva minute după (la fel pe server)
+  const flush = bookedRanges.some((r) => !r.external && new Date(r.ends_at).getTime() === start.getTime());
+  return flush || ((before === 0 || before >= minMs) && (after === 0 || after >= minMs));
 }
 
 export function buildSlots({ dateStr, durationMin, weeklyHours, dayHours = [], blockedDays, bookedRanges, now = new Date(), smart = false, minServiceMin = 15 }) {
@@ -47,7 +49,16 @@ export function buildSlots({ dateStr, durationMin, weeklyHours, dayHours = [], b
   const durationMs = durationMin * 60 * 1000;
   const slots = [];
 
-  for (let t = open.getTime(); t + durationMs <= close.getTime(); t += STEP_MIN * 60 * 1000) {
+  // Începuturi posibile: din 15 în 15 minute, plus exact la sfârșitul unei programări
+  // (ex. Papu a scurtat o tunsoare la 20 de minute: următorul poate veni la 10:20, nu abia la 10:30)
+  const starts = new Set();
+  for (let t = open.getTime(); t + durationMs <= close.getTime(); t += STEP_MIN * 60 * 1000) starts.add(t);
+  for (const r of bookedRanges) {
+    const t = new Date(r.ends_at).getTime();
+    if (!r.external && t >= open.getTime() && t + durationMs <= close.getTime()) starts.add(t);
+  }
+
+  for (const t of [...starts].sort((a, b) => a - b)) {
     const start = new Date(t);
     const end = new Date(t + durationMs);
 
@@ -82,16 +93,18 @@ export function addDays(date, n) {
 
 // Până când se pot face programări (setarea lui Papu din Admin → Program → „Programări în avans”).
 // horizon = { weeks, until } (sau direct un număr de săptămâni):
-//   until 'YYYY-MM-DD' = până la data aleasă, inclusiv. După ce data trece, limita nu se mai aplică.
+//   until 'YYYY-MM-DD' = până la data aleasă, inclusiv. După ce data trece, revine limita standard.
 //   weeks = săptămâni în avans, cu azi inclus: 2 săptămâni = azi + 13 zile.
 // Fără nicio limită: null.
+export const DEFAULT_WEEKS = 2;
 export function lastBookableDay(horizon, from = new Date()) {
   const h = typeof horizon === 'number' ? { weeks: horizon } : horizon || {};
   if (h.until && h.until >= dayString(from)) {
     const [y, m, d] = h.until.split('-').map(Number);
     return new Date(y, m - 1, d);
   }
-  if (h.weeks > 0) return addDays(from, h.weeks * 7 - 1);
+  const weeks = h.until ? DEFAULT_WEEKS : h.weeks;
+  if (weeks > 0) return addDays(from, weeks * 7 - 1);
   return null;
 }
 export function beyondHorizon(dateStr, horizon, from = new Date()) {

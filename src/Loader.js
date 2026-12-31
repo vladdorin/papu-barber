@@ -1,8 +1,8 @@
-// Loader v2: literele PAPU urcă din spatele unei măști, o linie de alamă arată încărcarea,
+// Loader: literele PAPU urcă din spatele unei măști, o linie de alamă arată încărcarea,
 // apoi ecranul alunecă în sus și lasă aplicația dedesubt.
 import React, { useEffect, useRef } from 'react';
 import { Animated, Dimensions, Easing, StyleSheet, Text, View } from 'react-native';
-import { C, F } from '../theme';
+import { C, F } from './theme';
 import { EASE } from './kit';
 
 const { height: H } = Dimensions.get('window');

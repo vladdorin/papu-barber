@@ -1,31 +1,6 @@
 import { StyleSheet } from 'react-native';
-import { V2 } from './flavor';
 
-// ---- v1: tema industrială, din fotografiile salonului: beton antracit, cărămidă văruită, oțel negru,
-// lumină albă în hexagoane. Accentul e albul-var (ca peretele), cu alamă ca detaliu rar.
-const WHITE = '#f1efe9';
-const BRASS = '#c9a46a';
-const C1 = {
-  bg: '#1c1e20',
-  surface: '#232629',
-  card: '#2a2e32',
-  border: '#3c4247',
-  cyan: WHITE,
-  pink: BRASS,
-  lime: WHITE,
-  purple: BRASS,
-  neon: WHITE, // accentul principal (numele rămâne din istoric)
-  text: '#f1efe9',
-  muted: '#8c9298',
-  danger: '#b5654d', // cărămidă arsă, pentru acțiuni destructive
-  overlay: 'rgba(5,6,7,0.78)', // fundalul din spatele dialogurilor
-  brass: BRASS,
-  brass2: BRASS,
-  line: '#3c4247',
-  ink2: '#c4c8cc',
-};
-
-// ---- v2: lumină caldă (fildeș), sticlă mată, negru cald ca accent principal, alamă ca detaliu.
+// Tema: lumină caldă (fildeș), sticlă mată, negru cald ca accent principal, alamă ca detaliu.
 const INK = '#1a1816';
 const C2 = {
   bg: '#f3efe9',
@@ -47,42 +22,31 @@ const C2 = {
   ink2: '#4a443e',
 };
 
-export const C = V2 ? C2 : C1;
+export const C = C2;
 
-// Jocurile rămân „pe întuneric” în ambele variante (ecran de consolă). În v2 sunt pe tonuri calde:
-// espresso în loc de antracit, alamă în loc de alb neon.
-export const CG = V2
-  ? {
-      ...C1,
-      bg: '#17130f',
-      surface: '#211b16',
-      card: '#2a231c',
-      border: '#3d3228',
-      neon: '#e3c48e',
-      cyan: '#e3c48e',
-      lime: '#e3c48e',
-      pink: '#d08a5c',
-      purple: '#d08a5c',
-      text: '#f5efe6',
-      muted: '#a39482',
-    }
-  : C1;
-
-// Fonturi încărcate în App.js (vezi useFonts)
-// v1: Barlow Condensed (titluri, etichete, butoane) și Barlow (text).
-// v2: Inter (tot) și Instrument Serif italic (cuvântul accentuat din titluri).
-const F1 = {
-  display: 'BarlowCondensed-ExtraBold',
-  semi: 'BarlowCondensed-SemiBold',
-  body: 'Barlow-Regular',
-  bodySemi: 'Barlow-SemiBold',
-  mono: 'BarlowCondensed-SemiBold', // etichetele mici (înainte era un font mono)
-  serif: 'BarlowCondensed-SemiBold',
-  light: 'Barlow-Regular',
-  thin: 'Barlow-Regular',
-  medium: 'Barlow-SemiBold',
-  bold: 'BarlowCondensed-ExtraBold',
+// Jocurile rămân „pe întuneric” (ecran de consolă), pe tonuri calde: espresso și alamă.
+export const CG = {
+  bg: '#17130f',
+  surface: '#211b16',
+  card: '#2a231c',
+  border: '#3d3228',
+  neon: '#e3c48e',
+  cyan: '#e3c48e',
+  lime: '#e3c48e',
+  pink: '#d08a5c',
+  purple: '#d08a5c',
+  text: '#f5efe6',
+  muted: '#a39482',
+  danger: '#b5654d',
+  overlay: 'rgba(5,6,7,0.78)',
+  brass: '#c9a46a',
+  brass2: '#c9a46a',
+  line: '#3c4247',
+  ink2: '#c4c8cc',
 };
+
+// Fonturi încărcate în App.js (vezi useFonts): Inter (tot), Instrument Serif italic (cuvântul accentuat
+// din titluri) și Barlow Condensed (titlurile mari de pe prima pagină și din jocuri).
 const F2 = {
   display: 'Inter-ExtraBold',
   semi: 'Inter-SemiBold',
@@ -95,20 +59,20 @@ const F2 = {
   medium: 'Inter-Medium',
   bold: 'Inter-Bold',
 };
-export const F = V2 ? F2 : F1;
+export const F = F2;
 
-// Titlurile scrise cu majuscule (din v1) devin „Propoziție” în v2: „PAPU ARCADE” → „Papu arcade”
+// Titlurile scrise cu majuscule devin „Propoziție”: „PAPU ARCADE” → „Papu arcade”
 export function sentence(s) {
-  if (!V2 || typeof s !== 'string') return s;
+  if (typeof s !== 'string') return s;
   const letters = s.replace(/[^A-Za-zĂÂÎȘȚăâîșț]/g, '');
   if (letters.length < 2 || letters !== letters.toUpperCase()) return s;
   const low = s.toLowerCase();
   return low.charAt(0).toUpperCase() + low.slice(1);
 }
 
-// ---- „v2-izarea” stilurilor din ecranele v1 (cont, admin, arcade, dialoguri…), doar în build-ul v2.
-// Regulile: titlurile cu majuscule devin text normal, strâns; etichetele mici rămân cu majuscule, dar mai fine;
-// cifrele mari devin subțiri; chenarele cu colțuri mici devin sticlă rotunjită. În v1, stilurile rămân exact cum sunt.
+// ---- Stilurile ecranelor (cont, admin, arcade, dialoguri…) trec prin ss(), care le aduce la tema aplicației:
+// titlurile cu majuscule devin text normal, strâns; etichetele mici rămân cu majuscule, dar mai fine;
+// cifrele mari devin subțiri; chenarele cu colțuri mici devin sticlă rotunjită.
 
 const GLASS_EDGE = 'rgba(255,255,255,0.95)';
 function v2Style(o) {
@@ -136,7 +100,7 @@ function v2Style(o) {
       r.letterSpacing = 1.3;
     }
     if (r.lineHeight && r.lineHeight < fs * 1.08) r.lineHeight = Math.round(fs * 1.12);
-    // textul nu primește umbre de cutie (glow din v1)
+    // textul nu primește umbre de cutie
     if (!r.backgroundColor && !r.borderWidth) {
       delete r.shadowColor; delete r.shadowOpacity; delete r.shadowRadius; delete r.shadowOffset; delete r.elevation; delete r.boxShadow;
     }
@@ -161,7 +125,6 @@ function v2Style(o) {
 
 // Folosit în loc de StyleSheet.create în ecranele comune
 export function ss(sheet) {
-  if (!V2) return StyleSheet.create(sheet);
   const out = {};
   for (const k of Object.keys(sheet)) out[k] = v2Style(sheet[k]);
   return StyleSheet.create(out);

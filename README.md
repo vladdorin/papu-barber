@@ -24,6 +24,7 @@ Cost: totul e gratuit, în afară de Apple Developer Program (99 USD/an, doar pe
 - `App.js`: navigare între modul client și admin
 - `src/api.js`: toate apelurile către Supabase
 - `src/slots.js`: calculul intervalelor libere (program − zile blocate − programări existente − trecut)
+- `src/theme.js`, `src/kit.js`: culorile, fonturile și componentele de bază
 - `src/screens/ClientScreen.js`: flow-ul de programare pentru clienți
 - `src/screens/AdminScreen.js`: program, prețuri, zile blocate, programări
 - `supabase/schema.sql`: tabele, reguli de acces (RLS) și prevenirea suprapunerilor
@@ -73,23 +74,19 @@ Limitări:
 - Pozele carusel sunt afișate doar prima imagine.
 - Verifică produsul și pașii pe developers.facebook.com, pentru că Meta schimbă des interfața.
 
-## Varianta v2 (concept, demo)
+## Reguli pentru programări
 
-Un al doilea aspect al aplicației, inspirat de site-ul din `site-v2/`: fundal cald deschis, Inter + Instrument Serif, carduri de sticlă, bară de taburi plutitoare, vremea la ora programării și swipe spre Waze / Google Maps. Are toate ecranele din v1 (programare, cont, listă de așteptare, Arcade, admin, ghid), dar rulează în **mod demo**: datele de cont și programările din admin sunt inventate, iar nicio scriere nu ajunge în Supabase (nu se creează programări reale).
+Verificate pe server (`supabase/migration-17-reguli-si-poze.sql`), după cont sau după numărul de telefon:
 
-```bash
-npm run start:v2      # Expo Go / simulator / web cu aspectul v2
-npm run export:v2     # build web în dist-v2/
-npm run deploy:v2     # build + publicare pe workerul separat papu-app-v2
-```
+- cel mult 2 programări pe aceeași zi și 4 pe aceeași săptămână (luni–duminică). Peste, programarea devine cerere (`pending`), iar Papu o aprobă sau o respinge în Admin → Programări. Până atunci, ora nu e rezervată.
+- cel mult 3 cereri în așteptare de persoană.
+- clienții pot programa cu 2 săptămâni în avans; Papu schimbă limita din Admin → Program.
 
-Comutatoarele sunt variabile de build: `EXPO_PUBLIC_UI=v2` (aspectul) și `EXPO_PUBLIC_DEMO=1` (date false, fără scrieri). Fără ele, aplicația e v1, neschimbată. Codul specific v2 e în `src/v2/` și `src/theme.js`.
+Programările adăugate de Papu din Admin nu au limite.
 
-**Varianta v3** = v2 + prima pagină cu elemente din v1: hero cu fotografii care se schimbă și titlul „PROGRAMEAZĂ-TE ACUM”, banda și titlurile cu textele din v1, serviciile într-un carusel cu glisare, alegerea serviciului ca listă, galeria cu pozele întregi. Restul ecranelor sunt ca în v2.
+## Mod demo (pentru teste)
 
-```bash
-npm run start:v3 · npm run export:v3 · npm run deploy:v3   # worker separat papu-app-v3
-```
+`npm run start:demo` sau `npm run export:demo` (în `dist-demo/`): cont și agendă inventate, fără scrieri în Supabase. Build-ul de producție (`npm run deploy`) nu setează `EXPO_PUBLIC_DEMO`.
 
 ## Ce nu este încă făcut
 
