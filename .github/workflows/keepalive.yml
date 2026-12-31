@@ -1,7 +1,5 @@
 # Ține proiectul Supabase activ (planul gratuit îl pune în pauză după o săptămână fără activitate).
-# Necesită două secrete în GitHub: Settings → Secrets and variables → Actions:
-#   SUPABASE_URL      (ex. https://xyz.supabase.co)
-#   SUPABASE_ANON_KEY (cheia anon din Project Settings → API)
+# Adresa și cheia publishable sunt publice (aceleași ca în app.json), deci nu e nevoie de secrete în GitHub.
 name: keepalive
 
 on:
@@ -15,8 +13,8 @@ jobs:
     steps:
       - name: Ping Supabase
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: https://shvtlfptynnkgofxoayf.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_Otb2yspCRIgK-5_BO9HZaQ_QwYAxZvF
         run: |
           curl --fail --silent --show-error \
             -H "apikey: $SUPABASE_ANON_KEY" \

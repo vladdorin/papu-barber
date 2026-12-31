@@ -1,11 +1,12 @@
 # Sincronizează zilnic postările Instagram ale lui Papu în aplicație.
-# Secrete necesare (GitHub → Settings → Secrets and variables → Actions):
-#   SUPABASE_URL, SUPABASE_ANON_KEY (aceleași ca la keepalive)
+# Pornește doar manual până când funcția instagram-sync e instalată în Supabase (vezi README).
+# După aceea, scoate # din fața celor două rânduri de la schedule.
+# Adresa și cheia publishable sunt publice (aceleași ca în app.json).
 name: instagram-sync
 
 on:
-  schedule:
-    - cron: '30 6 * * *'   # zilnic, 06:30 UTC
+  # schedule:
+  #   - cron: '30 6 * * *'   # zilnic, 06:30 UTC
   workflow_dispatch:
 
 jobs:
@@ -14,10 +15,11 @@ jobs:
     steps:
       - name: Run instagram-sync
         env:
-          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
-          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          SUPABASE_URL: https://shvtlfptynnkgofxoayf.supabase.co
+          SUPABASE_ANON_KEY: sb_publishable_Otb2yspCRIgK-5_BO9HZaQ_QwYAxZvF
         run: |
           curl --fail --silent --show-error -X POST \
+            -H "apikey: $SUPABASE_ANON_KEY" \
             -H "Authorization: Bearer $SUPABASE_ANON_KEY" \
             -H "Content-Type: application/json" \
             "$SUPABASE_URL/functions/v1/instagram-sync"
